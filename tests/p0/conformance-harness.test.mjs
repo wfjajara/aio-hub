@@ -136,7 +136,11 @@ test("verifier rejects malformed report envelope before invoking callback",async
     [{...valid,results:"not-an-array"},/RESULTS/],
     [{...valid,results:[{...valid.results[0],id:"AC-99"}]},/SCENARIO_ID/],
     [{...valid,results:[{...valid.results[0],evidenceReference:""}]},/EVIDENCE_REFERENCE/],
-    [{...valid,results:[{...valid.results[0],evidenceSha256:"bad"}]},/EVIDENCE_SHA256/]
+    [{...valid,results:[{...valid.results[0],evidenceSha256:"bad"}]},/EVIDENCE_SHA256/],
+    [{...valid,metadata:{...valid.metadata,sourceCommitSha:"f".repeat(40)}},/METADATA_COMMIT_BINDING/],
+    [{...valid,branch:""},/RUN_CONTEXT/],
+    [{...valid,results:[{...valid.results[0],status:"INVALID"}]},/RESULT_SHAPE/],
+    [{...valid,results:[{...valid.results[0],assertionSummary:""}]},/RESULT_SHAPE/]
   ];
   for (const [malformed,pattern] of invalidCases) {
     let calls=0;
