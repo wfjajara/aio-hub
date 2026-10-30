@@ -122,28 +122,55 @@ export function validateConformanceRun(run) {
       AUD9_01:evaluated.filter(r=>r.blocker==="AUD9-01"&&r.status!=="PASS").length,
       AUD9_02:evaluated.filter(r=>r.blocker==="AUD9-02"&&r.status!=="PASS").length
     }),results:Object.freeze(evaluated),
-    reviewer:Object.freeze({...reviewer}),metadata:Object.freeze({...run.metadata})
+    reviewer:Object.freeze({...reviewer,independenceStatus:"INDEPENDENCE_DECLARED_NOT_VERIFIED"}),metadata:Object.freeze({...run.metadata})
   });
 }
 
 /**
- * Optional trust boundary. A verifier must fetch the evidence and validate its
- * bytes against the submitted digest. No verifier means NOT_VERIFIED.
- * A callback's assertion is not independent proof of its own correctness.
+ * A callback response is only an attestation. This harness has no configured
+ * trust store, signature verifier, or authoritative evidence-store client, so
+ * it MUST NOT emit VERIFIED. Even a complete, correctly bound response remains
+ * VERIFIER_ATTESTED until an independently reviewed trust service is deployed.
  */
 export async function verifyEvidenceAuthenticity(report, verifier) {
   if (!report || !Array.isArray(report.results)) throw new TypeError("CONFORMANCE_REPORT_INVALID");
   const results = [];
   for (const item of report.results) {
     if (!item.evidenceReference) { results.push(item); continue; }
-    if (typeof verifier !== "function") { results.push(Object.freeze({...item,evidenceAuthenticity:"NOT_VERIFIED"})); continue; }
-    const verdict = await verifier({reference:item.evidenceReference,expectedSha256:item.evidenceSha256,
-      runId:report.runId,commitSha:report.commitSha,scenarioId:item.id});
-    const verified = verdict?.verified === true && verdict?.sha256 === item.evidenceSha256;
-    results.push(Object.freeze({...item,evidenceAuthenticity:verified?"VERIFIED":"REJECTED"}));
+    if (typeof verifier !== "function") {
+      results.push(Object.freeze({...item,evidenceAuthenticity:"NOT_VERIFIED"}));
+      continue;
+    }
+    let verdict;
+    try {
+      verdict = await verifier({
+        reference:item.evidenceReference, expectedSha256:item.evidenceSha256,
+        runId:report.runId, commitSha:report.commitSha, scenarioId:item.id
+      });
+    } catch {
+      results.push(Object.freeze({...item,evidenceAuthenticity:"NOT_VERIFIED",verificationReason:"VERIFIER_UNAVAILABLE"}));
+      continue;
+    }
+    const bound = verdict?.schemaVersion === "aio.evidence.verifier-attestation/v1"
+      && verdict?.sourceStatus === "AVAILABLE"
+      && nonblank(verdict?.authoritativeSourceId)
+      && verdict?.reference === item.evidenceReference
+      && verdict?.runId === report.runId
+      && verdict?.commitSha === report.commitSha
+      && verdict?.scenarioId === item.id
+      && verdict?.expectedSha256 === item.evidenceSha256
+      && verdict?.recomputedSha256 === item.evidenceSha256
+      && nonblank(verdict?.verifierId)
+      && nonblank(verdict?.signatureReference)
+      && verdict?.signatureStatus === "PRESENT_NOT_CRYPTOGRAPHICALLY_VERIFIED";
+    results.push(Object.freeze({
+      ...item,
+      evidenceAuthenticity:bound?"VERIFIER_ATTESTED":"NOT_VERIFIED",
+      verificationReason:bound?"ATTESTATION_BOUND_BUT_TRUST_NOT_ESTABLISHED":"VERIFIER_ATTESTATION_INCOMPLETE_OR_UNTRUSTED"
+    }));
   }
   return Object.freeze({...report,results:Object.freeze(results),
-    evidenceVerification:typeof verifier==="function"?"VERIFIER_EXECUTED":"NO_VERIFIER_CONFIGURED"});
+    evidenceVerification:typeof verifier==="function"?"ATTESTATION_ONLY_TRUST_NOT_ESTABLISHED":"NO_VERIFIER_CONFIGURED"});
 }
 
 export function assertNoAutomaticClosure(report) {
