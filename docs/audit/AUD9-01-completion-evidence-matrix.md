@@ -110,3 +110,18 @@ The provider evidence pack is research, not a vendor selection, benchmark, quote
 | CEO final ratification | RESERVED / NOT YET SUBMITTED | Only after required technical evidence and reviews |
 
 CEO approval applies to the acceptance criteria only. DIGITAL-CTO-01 remains OPEN; AUD9-01 remains OPEN/BLOCKER and AUD9-02 remains a separate OPEN blocker. This approval does not select a region/provider/engine/budget or authorize spending, provisioning, integrations, live tests, migration, deployment or production.
+
+
+## J. DIGITAL-ENGINEERING-01 logical transaction and test design — 2026-10-30
+
+| Criterion | Status | Evidence / remaining condition |
+|---|---|---|
+| Engine-neutral logical data model | PASS — DOCUMENTARY DRAFT | docs/architecture/DIGITAL-ENGINEERING-01-transaction-and-test-design.md |
+| Transaction boundaries T1–T4 | PASS — DOCUMENTARY DRAFT | Acquire/renew, operation+outbox, dispatch validation, outcome/reconciliation specified |
+| Fencing/recovery requirements | PARTIAL — DESIGN REQUIREMENTS ONLY | Engine-specific monotonicity and restore proof remain open |
+| Failure matrix and deterministic test oracles | PASS — TEST DESIGN ONLY | O1–O9 and fault scenarios documented; no tests executed |
+| Physical schema / engine-specific implementation | OPEN | Depends on ADR-001 ratification |
+| CTO/OPS/Security/Orchestrator review | OPEN | Attributable reviews not yet supplied |
+| Implementation and tests | NOT RUN | Separate authorization and environment required |
+
+This is an engine-neutral documentary proposal, not CTO sign-off, schema freeze, implementation or test evidence. AUD9-01 remains OPEN/BLOCKER; AUD9-02 remains independently OPEN. No infrastructure, code, database, queue, worker, dispatcher, fixture, test or external side effect was created or executed.
