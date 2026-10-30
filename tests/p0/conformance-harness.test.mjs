@@ -71,12 +71,53 @@ test("evidence stays NOT_VERIFIED without a verifier",async()=>{
   const checked=await verifyEvidenceAuthenticity(report);
   assert.equal(checked.results[0].evidenceAuthenticity,"NOT_VERIFIED");
 });
-test("evidence verifier must return matching digest to mark VERIFIED",async()=>{
+test("a callback that merely echoes the expected digest is never trusted",async()=>{
   const report=validateConformanceRun({...runBase,results:[passResults[0]]});
-  const accepted=await verifyEvidenceAuthenticity(report,async ({expectedSha256})=>({verified:true,sha256:expectedSha256}));
-  assert.equal(accepted.results[0].evidenceAuthenticity,"VERIFIED");
-  const rejected=await verifyEvidenceAuthenticity(report,async ()=>({verified:true,sha256:"e".repeat(64)}));
-  assert.equal(rejected.results[0].evidenceAuthenticity,"REJECTED");
+  const echoed=await verifyEvidenceAuthenticity(report,async ({expectedSha256})=>({verified:true,sha256:expectedSha256}));
+  assert.equal(echoed.results[0].evidenceAuthenticity,"NOT_VERIFIED");
+});
+test("unavailable evidence source and verifier errors remain NOT_VERIFIED",async()=>{
+  const report=validateConformanceRun({...runBase,results:[passResults[0]]});
+  const unavailable=await verifyEvidenceAuthenticity(report,async ()=>({sourceStatus:"UNAVAILABLE"}));
+  assert.equal(unavailable.results[0].evidenceAuthenticity,"NOT_VERIFIED");
+  const errored=await verifyEvidenceAuthenticity(report,async ()=>{throw new Error("source unavailable");});
+  assert.equal(errored.results[0].verificationReason,"VERIFIER_UNAVAILABLE");
+});
+test("source identity, digest and run bindings must match before attestation",async()=>{
+  const report=validateConformanceRun({...runBase,results:[passResults[0]]});
+  const base={schemaVersion:"aio.evidence.verifier-attestation/v1",sourceStatus:"AVAILABLE",
+    authoritativeSourceId:"evidence-store-prod",reference:"fixture://AC-01",runId:report.runId,
+    commitSha:report.commitSha,scenarioId:"AC-01",expectedSha256:"d".repeat(64),
+    recomputedSha256:"d".repeat(64),verifierId:"verifier-service",signatureReference:"sig://proof",
+    signatureStatus:"PRESENT_NOT_CRYPTOGRAPHICALLY_VERIFIED"};
+  const validShape=await verifyEvidenceAuthenticity(report,async ()=>base);
+  assert.equal(validShape.results[0].evidenceAuthenticity,"VERIFIER_ATTESTED");
+  const wrongSource=await verifyEvidenceAuthenticity(report,async ()=>({...base,authoritativeSourceId:""}));
+  assert.equal(wrongSource.results[0].evidenceAuthenticity,"NOT_VERIFIED");
+  const wrongDigest=await verifyEvidenceAuthenticity(report,async ()=>({...base,recomputedSha256:"e".repeat(64)}));
+  assert.equal(wrongDigest.results[0].evidenceAuthenticity,"NOT_VERIFIED");
+  const wrongIdentity=await verifyEvidenceAuthenticity(report,async ()=>({...base,verifierId:""}));
+  assert.equal(wrongIdentity.results[0].evidenceAuthenticity,"NOT_VERIFIED");
+  const noSignature=await verifyEvidenceAuthenticity(report,async ()=>({...base,signatureReference:""}));
+  assert.equal(noSignature.results[0].evidenceAuthenticity,"NOT_VERIFIED");
+  const wrongBinding=await verifyEvidenceAuthenticity(report,async ()=>({...base,scenarioId:"AC-02"}));
+  assert.equal(wrongBinding.results[0].evidenceAuthenticity,"NOT_VERIFIED");
+  assert.notEqual(validShape.results[0].evidenceAuthenticity,"VERIFIED");
+});
+test("reviewer identity separation and attestation are declarations, not verified independence",()=>{
+  const report=validateConformanceRun({...runBase,results:[]});
+  assert.equal(report.reviewer.independenceStatus,"INDEPENDENCE_DECLARED_NOT_VERIFIED");
+  assert.equal(report.reviewer.reviewerId,"auditor-2");
+});
+test("same reviewer/implementer and missing or false independence attestation fail closed",()=>{
+  const same={...metadata,independentReviewer:{...metadata.independentReviewer,implementerId:"auditor-2"}};
+  assert.throws(()=>validateConformanceRun({...runBase,metadata:same,results:[]}),/REVIEWER_NOT_INDEPENDENT/);
+  for (const attestation of [undefined,false]) {
+    const reviewer={...metadata.independentReviewer};
+    if (attestation===undefined) delete reviewer.independenceAttestation;
+    else reviewer.independenceAttestation=attestation;
+    assert.throws(()=>validateConformanceRun({...runBase,metadata:{...metadata,independentReviewer:reviewer},results:[]}),/ATTESTATION_REQUIRED/);
+  }
 });
 test("FAIL and INCONCLUSIVE are never counted as conformance",()=>{
   const mixed=[{...passResults[0],status:"FAIL",reason:"assertion mismatch",diagnosticReference:"fixture://diag",evidenceSha256:"d".repeat(64)},
