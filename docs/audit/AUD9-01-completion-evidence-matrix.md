@@ -125,3 +125,21 @@ CEO approval applies to the acceptance criteria only. DIGITAL-CTO-01 remains OPE
 | Implementation and tests | NOT RUN | Separate authorization and environment required |
 
 This is an engine-neutral documentary proposal, not CTO sign-off, schema freeze, implementation or test evidence. AUD9-01 remains OPEN/BLOCKER; AUD9-02 remains independently OPEN. No infrastructure, code, database, queue, worker, dispatcher, fixture, test or external side effect was created or executed.
+
+
+## K. DIGITAL-OPS-01 operational review package — 2026-10-30
+
+| Deliverable | Status | Evidence / remaining condition |
+|---|---|---|
+| Operational failure/control matrix | PASS — DOCUMENTED DRAFT | docs/operations/DIGITAL-OPS-01-operational-failure-control-matrix.md; 24 scenarios, no live failure injection |
+| Operational runbooks | PASS — DOCUMENTED DRAFT | docs/operations/DIGITAL-OPS-01-operational-runbooks.md; RB-01..RB-10, not exercised |
+| Ownership, blockers and homologation criteria | PASS — DOCUMENTED DRAFT | docs/operations/DIGITAL-OPS-01-ownership-blockers-homologation.md |
+| COO/OPS review and acceptance | OPEN | Attributable review/sign-off required |
+| CTO/Engineering review | OPEN | Engine-specific semantics and executable implementation absent |
+| Security/Risk review | OPEN | Independent control review absent |
+| Orchestrator review | OPEN | Dependency/gate/traceability review absent |
+| AUD9-02 DestinationContracts | OPEN — INDEPENDENT BLOCKER | Per-destination/per-operation idempotency and authoritative readback absent |
+| Runbook exercise / homologation | NOT RUN | Requires isolated non-production environment and separate authorization |
+| AUD9-01 closure | BLOCKED | Implementation, tests, reviews and ratification remain outstanding |
+
+This package is documentary only. It does not establish operational readiness, does not authorize live tests or production use, and does not close AUD9-01 or AUD9-02. No runtime or external side effect was created or executed.
