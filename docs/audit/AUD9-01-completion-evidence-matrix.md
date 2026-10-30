@@ -83,3 +83,17 @@ The documentary inventory and traceability baseline are prepared. AUD9-01 is NOT
 | Security, backup/restore and fencing epoch design | OPEN | Requirements listed; no implementation or proof |
 
 The worksheet is a planning artifact, not a ratified architecture, CTO-agent sign-off, infrastructure selection or authorization to provision, purchase, integrate, test live systems, migrate, deploy or operate production.
+
+
+## H. DIGITAL-CTO-01 preliminary provider evidence pack — 2026-10-30
+
+| Criterion | Status | Evidence / remaining condition |
+|---|---|---|
+| Official provider documentation reviewed | PASS — DOCUMENTARY RESEARCH | AWS RDS Multi-AZ, Google Cloud SQL regional HA, Azure PostgreSQL Flexible Server HA |
+| Provider comparison artifact | PASS — CREATED AND READ BACK | docs/decisions/DIGITAL-CTO-01-single-region-infrastructure-evidence-pack.md |
+| Managed PostgreSQL with in-region HA | PRELIMINARY RECOMMENDATION FOR EVALUATION | Solution-class direction only; no provider or engine/service selected |
+| Region, data residency, workload, RPO/RTO, cost ceiling | OPEN | CEO/business inputs and comparable regional evidence required |
+| CTO agent sign-off / technical reviews | OPEN | No operational CTO agent sign-off; OPS, Security/Risk and Orchestrator reviews absent |
+| ADR-001 ratification | OPEN | Complete requirements, design and reviews still required |
+
+The provider evidence pack is research, not a vendor selection, benchmark, quote, CTO-agent sign-off, authorization to spend/provision, or proof of AIO Hub implementation. AUD9-01 and AUD9-02 remain open.
