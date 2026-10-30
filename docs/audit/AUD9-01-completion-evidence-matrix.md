@@ -1,0 +1,70 @@
+# AUD9-01 — Completion Evidence Matrix
+
+- Status: EXECUTION BASELINE RECORDED — OPEN / BLOCKER
+- Date: 2026-10-30
+- Scope: reservation authority, atomic acquisition, leases, monotonic fencing, dispatch enforcement and recovery.
+
+## Completion rule
+A criterion is complete only when its acceptance evidence exists, is read back from its canonical source, and has the required review and ratification. A draft, diagram, role definition or plan is not proof of an implemented control.
+
+## A. Inventory
+
+| Criterion | Status | Evidence / remaining condition |
+|---|---|---|
+| Dedicated repository and default branch | PASS | Private wfjajara/aio-hub, main; repository metadata and file readback |
+| Existing runtime inventory | PASS — GREENFIELD BASELINE | See docs/inventory/technical-inventory-001.md; bounded documentary conclusion |
+| Backend, auth, persistence, queue, worker and dispatcher | NOT IMPLEMENTED / NOT VERIFIED | No executable implementation evidenced in inspected artifacts |
+| Separation from Prop Control Plane | PASS DOCUMENTARILY | Separate project/repository scope; no cross-project runtime inference |
+| External cloud accounts, spend, backups and deployment configuration | OPEN | Not exhaustively inspected; requires authoritative evidence |
+
+## B. Architecture and ADR
+
+| Criterion | Status | Evidence / remaining condition |
+|---|---|---|
+| Logical architecture and trust boundaries | PASS DOCUMENTARIAMENTE | docs/architecture/coordination-and-dispatch.md |
+| Durable transactional authority as solution class | PASS DOCUMENTARIAMENTE | ADR-001 proposes this class; no engine selected |
+| Concrete engine, version, region and hosting | OPEN | Requires CTO digital-role recommendation and CEO ratification |
+| Atomic reservation and constraints/CAS | OPEN | No executable schema or transaction proof |
+| Lease, clock, quorum and partition semantics | PARTIAL | Requirements documented; engine-specific behavior unproven |
+| Monotonic fencing and no token resurrection | OPEN | Algorithm and restore/failover proof absent |
+| Dispatch-boundary enforcement | OPEN | No dispatcher or destination-side fencing evidence |
+| Outbox and crash recovery | PARTIAL | Logical design only; no implementation or crash proof |
+| Backup, restore and replay | OPEN | No operational procedure or test evidence |
+| ADR-001 draft submitted | PASS | docs/decisions/ADR-001-coordination-reservation-fencing.md |
+| ADR-001 ratified | OPEN | Technical review and CEO ratification not evidenced |
+
+## C. Digital role reviews
+
+| Role | Status | Required evidence |
+|---|---|---|
+| CTO | OPEN | Digital agent not yet verified operational; inventory and concrete ADR recommendation required |
+| Senior Software Engineer / Full Stack | OPEN | Digital agent not yet verified operational; detailed design and test oracles required |
+| OPS | OPEN | Explicit operational review artifact |
+| Central Orchestrator | OPEN | Dependency and governance review artifact |
+| Security / Risk | OPEN | Independent security and fail-closed review artifact |
+| CEO | RESERVED DECISION | Ratification after complete evidence package; CEO remains human approval authority |
+
+## D. Tests and closure
+
+| Criterion | Status | Required to close |
+|---|---|---|
+| Unit and concurrency tests | NOT RUN | Implemented candidate, isolated test environment, authorization and reproducible results |
+| Stale-worker rejection | NOT PROVEN | Destination/resource rejects obsolete fencing token; evidence from test |
+| Crash/failover/restore tests | NOT RUN | Approved environment, monotonicity proof and reproducible results |
+| Destination readback and idempotency | OPEN — AUD9-02 SEPARATE | Concrete DestinationContract per destination/operation and owner review |
+| Schema freeze | BLOCKED | Ratified ADR and accepted evidence first |
+| AUD9-01 closure | BLOCKED | Implemented mechanism, reproducible proofs, reviews and CEO acceptance |
+
+## E. Remaining work packages
+
+1. DIGITAL-CTO-01: inventory concrete candidate services and submit an ADR recommendation with sources, assumptions, costs, constraints and recovery semantics.
+2. DIGITAL-ENGINEERING-01: detailed sequence diagrams, transaction boundaries, data model proposal and deterministic test oracles.
+3. DIGITAL-OPS-01: lifecycle, lease expiry, reconciliation, retry and manual escalation review.
+4. DIGITAL-SECURITY-01: trust boundaries, identity, authorization, secrets, network isolation and fail-closed review.
+5. DIGITAL-ORCHESTRATOR-01: dependency gates, traceability and governance review.
+6. CEO-GATE-01: ratify or reject ADR-001 after review.
+7. TEST-GATE-01: only after implementation and separate authorization, run concurrency, stale-worker, crash, failover, restore and destination-contract tests.
+
+## F. Explicit non-completion
+
+The documentary inventory and traceability baseline are prepared. AUD9-01 is NOT CLOSED. No backend, authentication, database, queue, worker, dispatcher, fencing mechanism, schema, integration, migration, test, deployment or production runtime was implemented or verified by this work. AUD9-02 remains a separate blocker and is not merged into AUD9-01.
