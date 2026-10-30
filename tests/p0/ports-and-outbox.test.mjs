@@ -92,3 +92,26 @@ test("adapter contract requires explicit persistence and readback operations", (
     "commitDispatchAndOutboxResult", "readAuthoritativeOutcome"
   ]);
 });
+
+test("confirmed no-effect can be requeued and dispatched as a new attempt", () => {
+  const outbox = new OutboxReference();
+  outbox.enqueue({ id:"o1", idempotencyKey:"k1", payloadDigest:"d1", destinationId:"dest1", operation:"create" });
+  outbox.transition("k1", "CLAIMED");
+  outbox.transition("k1", "DISPATCHING");
+  outbox.transition("k1", "RECONCILING");
+  outbox.recordOutcome("k1", "CONFIRMED_NO_EFFECT");
+  const requeued = outbox.requeueAfterConfirmedNoEffect("k1");
+  assert.equal(requeued.state, "PENDING");
+  outbox.transition("k1", "CLAIMED");
+  const secondAttempt = outbox.transition("k1", "DISPATCHING");
+  assert.equal(secondAttempt.attempts, 2);
+});
+
+test("unknown outcome cannot be requeued even through retry helper", () => {
+  const outbox = new OutboxReference();
+  outbox.enqueue({ id:"o1", idempotencyKey:"k1", payloadDigest:"d1", destinationId:"dest1", operation:"create" });
+  outbox.transition("k1", "CLAIMED");
+  outbox.transition("k1", "DISPATCHING");
+  outbox.recordOutcome("k1", "OUTCOME_UNKNOWN");
+  assert.throws(() => outbox.requeueAfterConfirmedNoEffect("k1"), /RETRY_BLOCKED/);
+});
