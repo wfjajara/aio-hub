@@ -32,7 +32,7 @@ This slice is **not** a durable distributed reservation engine and does **not** 
 
 This slice is **not** a live destination adapter and does **not** close AUD9-02. The contract is validated as data, but no external destination is connected and no authoritative readback has been exercised.
 
-No test execution result is claimed in this document. The Git repository connector can commit and read back source files, but this session has no isolated Node runtime attached to the repository to execute the suite. QA execution remains **NOT RUN** until run in a controlled local/CI sandbox and the exact output is recorded.
+The exact source and test files were copied into a temporary isolated local runtime and executed with Node.js built-in test runner. Result: **12 tests passed, 0 failed, 0 skipped** (12/12). This validates only the reference-model invariants listed above; it does not validate durable storage, multi-process races, crash recovery, failover/restore, or a real destination. The local test run does not imply a GitHub Actions/CI run.
 
 ## Next mandatory gates
 
