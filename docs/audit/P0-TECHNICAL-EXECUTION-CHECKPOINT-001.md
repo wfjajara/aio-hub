@@ -162,3 +162,19 @@ Future implementation or tests require the applicable separate authorizations, a
 - ADR-001: https://github.com/wfjajara/aio-hub/blob/main/docs/decisions/ADR-001-coordination-reservation-fencing.md
 - Transaction/test design: https://github.com/wfjajara/aio-hub/blob/main/docs/architecture/DIGITAL-ENGINEERING-01-transaction-and-test-design.md
 - Destination schema directory guidance: https://github.com/wfjajara/aio-hub/blob/main/schemas/README.md
+
+
+## 10. Cross-check against canonical Notion architecture and integration records
+
+A targeted Notion search/readback found additional AIO Hub v3.0 documentary records not mirrored as executable repository artifacts:
+
+- `AIO_HUB_INTEGRATION_CONTRACTS_v3.0` (AIO-HUB-INTEGRATION-CONTRACTS-003): defines common integration fields, internal logical contracts, Execution Trace event fields, and the required DestinationContract shape. It explicitly labels concrete DestinationContracts as pending and keeps AUD9-02 open until real contracts are populated and ratified by destination owners and Security/Risk.
+- `AIO_HUB_DATA_ARCHITECTURE_v3.0` (AIO-HUB-DATA-ARCH-003): proposes a federated logical data layer; physical schema remains blocked. It specifies provenance and trace fields and states schema freeze depends on ADR-001, AUD9-01/02 and AUD9-03.
+- `AIO_HUB_SYSTEM_BLUEPRINT_v3.0` (AIO-HUB-SYSTEM-BLUEPRINT-003): documentary blueprint; describes UI, Orchestrator, Workflow Engine, capability registry, Approval Center, Execution Trace and governed Integration Layer. It does not establish a deployed runtime.
+- `AIO_HUB_AGENT_ORGANIZATION_v3.0` (AIO-HUB-AGENT-ORG-003): organization documented; operational registry and active agent instances are not proven.
+- `AIO_HUB_MASTER_ARCHITECTURE_v3.0` (AIO-HUB-ARCH-MASTER-003): consolidated reference architecture; AUD9-01 and AUD9-02 remain blockers.
+- `AIO-TECH-CONTRACT-001 v0.2.9-draft`: reiterates the destination-specific readback/idempotency requirements and fail-closed behavior; explicitly non-normative and not ratified.
+
+This cross-check strengthens the conclusion that the DestinationContract **logical specification exists**, but no real destination/operation contract is evidenced. The internal CEO/Orchestrator, Orchestrator/agent, Jarvis/Orchestrator, Workflow/Approval Center and IO Coach/department contracts are organizational/system interaction contracts, not proof of actual external destination configuration or operation-level remote readback. Do not mistake the logical contract catalog for completed AUD9-02.
+
+Notion records were fetched and read back during this checkpoint. The Notion verification metadata for the prior phase checkpoint remains `unverified`; content readback is confirmed, but native Notion verification is not asserted.
