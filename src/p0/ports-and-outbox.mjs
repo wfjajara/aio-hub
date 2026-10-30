@@ -35,7 +35,7 @@ const ALLOWED = Object.freeze({
   DISPATCHING: ["RECONCILING", "COMMITTED", "NO_EFFECT", "PARTIAL", "UNKNOWN", "CONFLICT"],
   RECONCILING: ["COMMITTED", "NO_EFFECT", "PARTIAL", "UNKNOWN", "CONFLICT"],
   COMMITTED: [],
-  NO_EFFECT: [],
+  NO_EFFECT: ["PENDING"],
   PARTIAL: ["RECONCILING"],
   UNKNOWN: ["RECONCILING"],
   CONFLICT: ["RECONCILING"]
@@ -99,6 +99,11 @@ export class OutboxReference {
     }
     assertSafeAutomaticRetry("CONFIRMED_NO_EFFECT");
     return true;
+  }
+
+  requeueAfterConfirmedNoEffect(idempotencyKey) {
+    this.assertRetryable(idempotencyKey);
+    return this.transition(idempotencyKey, "PENDING");
   }
 }
 
