@@ -51,3 +51,16 @@ Created `docs/implementation/P0-ADAPTER-DESTINATION-CONFORMANCE-001.md` defining
 - separate evidence gates for closing AUD9-01 and AUD9-02.
 
 This is a specification and test plan only. It is not evidence that a durable adapter or protected destination exists.
+
+
+## Protected destination sandbox — follow-on execution
+Added:
+- `src/p0/protected-destination-sandbox.mjs`
+- `tests/p0/protected-destination-sandbox.test.mjs`
+- `docs/implementation/P0-PROTECTED-DESTINATION-SANDBOX-001.md`
+
+Sandbox-specific execution on Node.js v22.16.0: **6 passed, 0 failed, 0 skipped**. These six tests were run separately against the sandbox module. They cover stale fencing rejection at the simulated effect boundary, current-token acceptance/readback, idempotent duplicate intent, changed-intent conflict, fencing-token regression, and missing-fence rejection.
+
+The earlier complete reference suite remains 26 passed, 0 failed, 0 skipped. Across the two executions, 32 test cases passed; this is not a single combined test invocation.
+
+The sandbox is process-memory-only. It does not prove durable fencing, transaction isolation, cross-process race safety, failover, or external authoritative readback. AUD9-01 and AUD9-02 remain OPEN / P0.
