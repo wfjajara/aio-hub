@@ -3,7 +3,7 @@
  * No adapter is connected here. A concrete adapter must implement these
  * contracts atomically in its chosen persistence engine.
  */
-import { ConflictError, OUTCOMES, assertSafeAutomaticRetry } from "./reference-model.mjs";
+import { ConflictError, OUTCOMES, assertSafeAutomaticRetry, classifyOutcome } from "./reference-model.mjs";
 
 export const OUTBOX_STATES = Object.freeze([
   "PENDING", "CLAIMED", "DISPATCHING", "RECONCILING",
@@ -79,8 +79,11 @@ export class OutboxReference {
     return this.#items.get(idempotencyKey) ?? null;
   }
 
-  recordOutcome(idempotencyKey, outcome) {
+  recordOutcome(idempotencyKey, outcome, evidence) {
     if (!OUTCOMES.includes(outcome)) throw new TypeError("INVALID_OUTCOME");
+    if (!evidence || typeof evidence !== "object") throw new TypeError("AUTHORITATIVE_OUTCOME_EVIDENCE_REQUIRED");
+    const evidencedOutcome = classifyOutcome(evidence);
+    if (evidencedOutcome !== outcome) throw new ConflictError(`OUTCOME_EVIDENCE_MISMATCH:${evidencedOutcome}`);
     const mapping = {
       CONFIRMED_COMMITTED: "COMMITTED",
       CONFIRMED_NO_EFFECT: "NO_EFFECT",
