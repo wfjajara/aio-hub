@@ -69,3 +69,17 @@ A criterion is complete only when its acceptance evidence exists, is read back f
 ## F. Explicit non-completion
 
 The documentary inventory and traceability baseline are prepared. AUD9-01 is NOT CLOSED. No backend, authentication, database, queue, worker, dispatcher, fencing mechanism, schema, integration, migration, test, deployment or production runtime was implemented or verified by this work. AUD9-02 remains a separate blocker and is not merged into AUD9-01.
+
+
+## G. Single-region requirements decomposition — 2026-10-30
+
+| Criterion | Status | Evidence / remaining condition |
+|---|---|---|
+| CEO direction: initial topology single-region | PASS — EXECUTIVE DIRECTION RECORDED | ADR-001 and candidate evaluation; no geographic region/provider selected |
+| Single-region requirements worksheet | PASS — DOCUMENTARY WORKSHEET CREATED AND READ BACK | docs/decisions/single-region-deployment-requirements-worksheet.md; SR-01..SR-16 explicitly tracked |
+| Geographic region, provider and engine | OPEN | Values remain undecided; PostgreSQL 18 is only a preliminary candidate |
+| Availability, HA, regional failure, RPO/RTO | OPEN | Requirements and topology evidence not yet supplied |
+| Workload, operating capacity and cost ceiling | OPEN | No measured workload or CEO-approved budget ceiling |
+| Security, backup/restore and fencing epoch design | OPEN | Requirements listed; no implementation or proof |
+
+The worksheet is a planning artifact, not a ratified architecture, CTO-agent sign-off, infrastructure selection or authorization to provision, purchase, integrate, test live systems, migrate, deploy or operate production.
