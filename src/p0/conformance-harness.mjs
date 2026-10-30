@@ -145,6 +145,13 @@ function validateVerifierReportEnvelope(report) {
   if (!COMMIT.test(report.commitSha ?? "")) {
     throw new TypeError("CONFORMANCE_REPORT_INVALID:COMMIT_SHA");
   }
+  if (!nonblank(report.branch) || !nonblank(report.environment) || !nonblank(report.adapterVersion)) {
+    throw new TypeError("CONFORMANCE_REPORT_INVALID:RUN_CONTEXT");
+  }
+  if (!report.metadata || typeof report.metadata !== "object" || Array.isArray(report.metadata)
+      || report.metadata.sourceCommitSha !== report.commitSha) {
+    throw new TypeError("CONFORMANCE_REPORT_INVALID:METADATA_COMMIT_BINDING");
+  }
   if (!Array.isArray(report.results)) {
     throw new TypeError("CONFORMANCE_REPORT_INVALID:RESULTS");
   }
@@ -156,6 +163,9 @@ function validateVerifierReportEnvelope(report) {
     }
     if (seen.has(item.id)) throw new TypeError("CONFORMANCE_REPORT_INVALID:DUPLICATE_SCENARIO");
     seen.add(item.id);
+    if (!STATUSES.has(item.status) || !nonblank(item.assertionSummary)) {
+      throw new TypeError("CONFORMANCE_REPORT_INVALID:RESULT_SHAPE");
+    }
     if (item.evidenceReference !== null && item.evidenceReference !== undefined) {
       if (!nonblank(item.evidenceReference)) {
         throw new TypeError("CONFORMANCE_REPORT_INVALID:EVIDENCE_REFERENCE");
