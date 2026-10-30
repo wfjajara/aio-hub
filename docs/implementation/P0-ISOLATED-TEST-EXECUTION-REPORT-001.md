@@ -9,11 +9,11 @@ Executed the two reference-model test files from branch `feat/p0-blocker-resolut
 
 ## Results
 - Slice 001 reference model: 12 passed, 0 failed, 0 skipped.
-- Slice 002 ports/outbox: 13 passed, 0 failed, 0 skipped.
-- Combined after the retry-state correction: **25 passed, 0 failed, 0 skipped**.
+- Slice 002 ports/outbox: 14 passed, 0 failed, 0 skipped.
+- Combined after the retry-state correction: **26 passed, 0 failed, 0 skipped**.
 
 ## Correction discovered during continued audit
-The initial outbox model allowed `assertRetryable()` to return true after confirmed no-effect but did not provide a legal transition back to `PENDING`. This made the retry authorization incomplete as an executable workflow. The model now allows `NO_EFFECT -> PENDING` only through `requeueAfterConfirmedNoEffect()`, which first revalidates the authoritative no-effect state. Tests prove a second dispatch increments the attempt count and unknown outcomes remain blocked.
+The initial outbox model allowed `assertRetryable()` to return true after confirmed no-effect but did not provide a legal transition back to `PENDING`. This made the retry authorization incomplete as an executable workflow. The model now allows `NO_EFFECT -> PENDING` only through `requeueAfterConfirmedNoEffect()`, which first revalidates the authoritative no-effect state. A further audit found that `recordOutcome()` accepted outcome labels without evidence. It now requires an evidence object and verifies that `classifyOutcome(evidence)` matches the supplied outcome before changing state. Tests prove that missing or mismatched evidence leaves the item unchanged, a second dispatch increments the attempt count, and unknown outcomes remain blocked.
 
 ## Coverage represented
 - In-memory reservation exclusivity, lease expiry/takeover, monotonic fencing token, renewal rejection, and simulated stale-token rejection.
@@ -21,7 +21,7 @@ The initial outbox model allowed `assertRetryable()` to return true after confir
 - Conservative classification of commit/no-effect/partial/unknown/conflicting evidence.
 - Retry allowed only after explicit authoritative no-effect proof.
 - Idempotency key scope and required execution envelope.
-- Outbox duplicate intent, changed-intent conflict, legal transitions, and retry gate.
+- Outbox duplicate intent, changed-intent conflict, legal transitions, evidence-bound outcome recording, and retry gate.
 - Adapter port method requirements.
 
 ## Limitations — critical
@@ -35,7 +35,7 @@ These are tests of an in-memory reference model only. They do NOT demonstrate:
 
 ## Status
 - Slice 001: implemented reference model; 12 tests executed and passed.
-- Slice 002: implemented reference ports/outbox model with safe retry requeue; 13 tests executed and passed.
+- Slice 002: implemented reference ports/outbox model with evidence-bound outcome recording and safe retry requeue; 14 tests executed and passed.
 - AUD9-01 Reservation & Fencing: **OPEN / P0**.
 - AUD9-02 DestinationContract: **OPEN / P0**.
 - No production approval, merge, deployment, database selection, or blocker closure is implied.
