@@ -39,3 +39,15 @@ These are tests of an in-memory reference model only. They do NOT demonstrate:
 - AUD9-01 Reservation & Fencing: **OPEN / P0**.
 - AUD9-02 DestinationContract: **OPEN / P0**.
 - No production approval, merge, deployment, database selection, or blocker closure is implied.
+
+
+## Additional conformance contract created
+Created `docs/implementation/P0-ADAPTER-DESTINATION-CONFORMANCE-001.md` defining:
+- atomic reservation + command acceptance + outbox persistence;
+- destination-side fencing enforcement at the same commit boundary as the effect;
+- durable worker claim, crash recovery, and reconciliation rules;
+- operation-specific DestinationContract requirements and provenance-bound readback;
+- 22 required conformance scenarios (AC-01 through AC-22);
+- separate evidence gates for closing AUD9-01 and AUD9-02.
+
+This is a specification and test plan only. It is not evidence that a durable adapter or protected destination exists.
