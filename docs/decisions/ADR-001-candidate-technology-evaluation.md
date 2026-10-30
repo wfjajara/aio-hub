@@ -97,3 +97,16 @@ Do not ratify a technology at this checkpoint. Keep PostgreSQL 18 as the simples
 - Implementation, paid service, connection, credentials, migration, live test, deployment and production: NOT AUTHORIZED BY THIS DOCUMENT.
 - AUD9-01: OPEN / BLOCKER.
 - AUD9-02: OPEN / SEPARATE BLOCKER.
+
+## 8A. CEO direction — initial single-region deployment
+
+On 2026-10-30, the CEO selected **one region for the initial AIO Hub deployment**, with the possibility of a later expansion decision. This is an initial deployment constraint, not an engine/provider/hosting selection and not a multi-region prohibition for the future.
+
+Consequences for this evaluation:
+- Prioritize a simple single-region topology and avoid paying/operating distributed multi-region complexity without a demonstrated requirement.
+- PostgreSQL 18 remains the leading baseline candidate for the next concrete design comparison, subject to workload, availability, RPO/RTO, recovery, fencing-epoch and operational proof.
+- CockroachDB and YugabyteDB remain comparison references only; reconsider them if later requirements justify distributed SQL or multi-region resilience.
+- A single-region design still requires a documented failure/recovery model, backups, restore drills, availability objectives, and safe behavior during regional outage. “Single-region” does not mean “single instance without HA” by default.
+- No region, cloud provider, managed service, database engine, service plan, or budget has been selected.
+
+The next decision inputs remain workload/peak concurrency, availability objective, RPO/RTO, operating model, and budget ceiling. The CEO direction does not authorize a paid service, account connection, credentials, environment creation, tests, migration, deployment, or production operation.
