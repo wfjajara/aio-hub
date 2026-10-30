@@ -23,6 +23,7 @@ A criterion is complete only when its acceptance evidence exists, is read back f
 |---|---|---|
 | Logical architecture and trust boundaries | PASS DOCUMENTARIAMENTE | docs/architecture/coordination-and-dispatch.md |
 | Durable transactional authority as solution class | PASS DOCUMENTARIAMENTE | ADR-001 proposes this class; no engine selected |
+| Candidate technology comparison | PASS — PRELIMINARY DOCUMENTARY SHORTLIST | docs/decisions/ADR-001-candidate-technology-evaluation.md; no engine selected, no benchmarks or cost model |
 | Concrete engine, version, region and hosting | OPEN | Requires CTO digital-role recommendation and CEO ratification |
 | Atomic reservation and constraints/CAS | OPEN | No executable schema or transaction proof |
 | Lease, clock, quorum and partition semantics | PARTIAL | Requirements documented; engine-specific behavior unproven |
