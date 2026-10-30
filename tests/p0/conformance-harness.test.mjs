@@ -126,3 +126,28 @@ test("FAIL and INCONCLUSIVE are never counted as conformance",()=>{
   assert.equal(report.status,"NON_CONFORMANT_OR_INCOMPLETE");
   assert.equal(report.counts.failed,1); assert.equal(report.counts.inconclusive,1);
 });
+
+test("verifier rejects malformed report envelope before invoking callback",async()=>{
+  const valid=validateConformanceRun({...runBase,results:[passResults[0]]});
+  const invalidCases=[
+    [{...valid,schemaVersion:"wrong"},/SCHEMA_VERSION/],
+    [{...valid,runId:"bad"},/RUN_ID/],
+    [{...valid,commitSha:"bad"},/COMMIT_SHA/],
+    [{...valid,results:"not-an-array"},/RESULTS/],
+    [{...valid,results:[{...valid.results[0],id:"AC-99"}]},/SCENARIO_ID/],
+    [{...valid,results:[{...valid.results[0],evidenceReference:""}]},/EVIDENCE_REFERENCE/],
+    [{...valid,results:[{...valid.results[0],evidenceSha256:"bad"}]},/EVIDENCE_SHA256/]
+  ];
+  for (const [malformed,pattern] of invalidCases) {
+    let calls=0;
+    await assert.rejects(()=>verifyEvidenceAuthenticity(malformed,async()=>{calls++;return {}; }),pattern);
+    assert.equal(calls,0,"verifier must not be called for an invalid envelope");
+  }
+});
+test("verifier preserves fail-closed labels and non-closure after envelope validation",async()=>{
+  const report=validateConformanceRun({...runBase,results:[passResults[0]]});
+  const checked=await verifyEvidenceAuthenticity(report,async()=>({verified:true}));
+  assert.equal(checked.results[0].evidenceAuthenticity,"NOT_VERIFIED");
+  assert.equal(checked.closureEligible,false);
+  assert.notEqual(checked.results[0].evidenceAuthenticity,"VERIFIED");
+});
