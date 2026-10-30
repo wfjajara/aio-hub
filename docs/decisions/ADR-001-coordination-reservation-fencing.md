@@ -33,7 +33,7 @@ Use a **durable transactional coordination authority** as the canonical source o
 
 A transactional outbox may be used to persist dispatch intent in the same transaction as the state transition that authorizes it. A dispatcher must re-check current ownership and fencing immediately before attempting delivery.
 
-This is a solution-class recommendation only. It does not select a database product, cloud provider, framework, queue, or deployment topology. The CTO must compare concrete candidates against the criteria in Section 7 and record the final selection in a ratified ADR.
+This is a solution-class recommendation only. The CEO has directed that the initial deployment target be **single-region**, with expansion to be reconsidered later against evidence and requirements. This constrains the initial topology but does not select a region, database product, cloud provider, framework, queue, hosting model, or HA configuration. The CTO must compare concrete candidates against the criteria in Section 7 and record the final selection in a ratified ADR. A single-region design must still define regional failure, backup/restore, availability, RPO/RTO, and recovery behavior.
 
 ## 4. Candidate architecture patterns
 
