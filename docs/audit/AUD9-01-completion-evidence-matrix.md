@@ -97,3 +97,16 @@ The worksheet is a planning artifact, not a ratified architecture, CTO-agent sig
 | ADR-001 ratification | OPEN | Complete requirements, design and reviews still required |
 
 The provider evidence pack is research, not a vendor selection, benchmark, quote, CTO-agent sign-off, authorization to spend/provision, or proof of AIO Hub implementation. AUD9-01 and AUD9-02 remain open.
+
+
+## I. DIGITAL-CTO-01 acceptance criteria — CEO approved — 2026-10-30
+
+| Criterion | Status | Evidence / remaining condition |
+|---|---|---|
+| Acceptance criteria and closure gates | PASS — CEO APPROVED / DOCUMENTED | docs/audit/DIGITAL-CTO-01-acceptance-criteria.md; full criteria and evidence requirements recorded |
+| Technical specification and ADR-001 | OPEN | Requirements and reviews remain incomplete; ADR-001 not ratified |
+| CTO, Engineering, OPS, Orchestrator, Security/Risk and CFO reviews | OPEN | Attributable review artifacts not yet supplied; role assignment does not prove agent activation |
+| Authorized implementation and reproducible tests | NOT RUN / NOT VERIFIED | Separate authorization and implementation evidence required |
+| CEO final ratification | RESERVED / NOT YET SUBMITTED | Only after required technical evidence and reviews |
+
+CEO approval applies to the acceptance criteria only. DIGITAL-CTO-01 remains OPEN; AUD9-01 remains OPEN/BLOCKER and AUD9-02 remains a separate OPEN blocker. This approval does not select a region/provider/engine/budget or authorize spending, provisioning, integrations, live tests, migration, deployment or production.
