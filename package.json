@@ -1,0 +1,12 @@
+{
+  "name": "aio-hub-p0-reference-harness",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "test:p0": "node --test tests/p0/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
