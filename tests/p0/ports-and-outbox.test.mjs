@@ -99,7 +99,7 @@ test("confirmed no-effect can be requeued and dispatched as a new attempt", () =
   outbox.transition("k1", "CLAIMED");
   outbox.transition("k1", "DISPATCHING");
   outbox.transition("k1", "RECONCILING");
-  outbox.recordOutcome("k1", "CONFIRMED_NO_EFFECT");
+  outbox.recordOutcome("k1", "CONFIRMED_NO_EFFECT", { authoritativeReadback: "NO_EFFECT", explicitNoEffectProof: true });
   const requeued = outbox.requeueAfterConfirmedNoEffect("k1");
   assert.equal(requeued.state, "PENDING");
   outbox.transition("k1", "CLAIMED");
@@ -123,6 +123,6 @@ test("unknown outcome cannot be requeued even through retry helper", () => {
   outbox.enqueue({ id:"o1", idempotencyKey:"k1", payloadDigest:"d1", destinationId:"dest1", operation:"create" });
   outbox.transition("k1", "CLAIMED");
   outbox.transition("k1", "DISPATCHING");
-  outbox.recordOutcome("k1", "OUTCOME_UNKNOWN");
+  outbox.recordOutcome("k1", "OUTCOME_UNKNOWN", { timeout: true });
   assert.throws(() => outbox.requeueAfterConfirmedNoEffect("k1"), /RETRY_BLOCKED/);
 });
