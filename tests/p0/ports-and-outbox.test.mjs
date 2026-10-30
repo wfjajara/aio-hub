@@ -53,7 +53,7 @@ test("outbox enforces legal dispatch and reconciliation transitions", () => {
   outbox.transition("k1", "CLAIMED");
   outbox.transition("k1", "DISPATCHING");
   outbox.transition("k1", "RECONCILING");
-  outbox.recordOutcome("k1", "OUTCOME_UNKNOWN");
+  outbox.recordOutcome("k1", "OUTCOME_UNKNOWN", { timeout: true });
   assert.equal(outbox.get("k1").state, "UNKNOWN");
   assert.throws(() => outbox.transition("k1", "DISPATCHING"), /INVALID_OUTBOX_TRANSITION/);
 });
@@ -63,7 +63,7 @@ test("unknown and partial outcomes block retry pending reconciliation", () => {
   outbox.enqueue({ id:"o1", idempotencyKey:"k1", payloadDigest:"d1", destinationId:"dest1", operation:"create" });
   outbox.transition("k1", "CLAIMED");
   outbox.transition("k1", "DISPATCHING");
-  outbox.recordOutcome("k1", "PARTIAL_EFFECT");
+  outbox.recordOutcome("k1", "PARTIAL_EFFECT", { partialEffect: true });
   assert.throws(() => outbox.assertRetryable("k1"), /RETRY_BLOCKED/);
 });
 
@@ -73,7 +73,7 @@ test("retry is allowed only after confirmed no-effect evidence", () => {
   outbox.transition("k1", "CLAIMED");
   outbox.transition("k1", "DISPATCHING");
   outbox.transition("k1", "RECONCILING");
-  outbox.recordOutcome("k1", "CONFIRMED_NO_EFFECT");
+  outbox.recordOutcome("k1", "CONFIRMED_NO_EFFECT", { authoritativeReadback: "NO_EFFECT", explicitNoEffectProof: true });
   assert.equal(outbox.assertRetryable("k1"), true);
 });
 
@@ -82,7 +82,7 @@ test("terminal committed state cannot be dispatched again", () => {
   outbox.enqueue({ id:"o1", idempotencyKey:"k1", payloadDigest:"d1", destinationId:"dest1", operation:"create" });
   outbox.transition("k1", "CLAIMED");
   outbox.transition("k1", "DISPATCHING");
-  outbox.recordOutcome("k1", "CONFIRMED_COMMITTED");
+  outbox.recordOutcome("k1", "CONFIRMED_COMMITTED", { authoritativeReadback: "COMMITTED" });
   assert.throws(() => outbox.transition("k1", "DISPATCHING"), /INVALID_OUTBOX_TRANSITION/);
 });
 
@@ -105,6 +105,17 @@ test("confirmed no-effect can be requeued and dispatched as a new attempt", () =
   outbox.transition("k1", "CLAIMED");
   const secondAttempt = outbox.transition("k1", "DISPATCHING");
   assert.equal(secondAttempt.attempts, 2);
+});
+
+
+test("outbox refuses outcome labels without matching evidence", () => {
+  const outbox = new OutboxReference();
+  outbox.enqueue({ id:"o1", idempotencyKey:"k1", payloadDigest:"d1", destinationId:"dest1", operation:"create" });
+  outbox.transition("k1", "CLAIMED");
+  outbox.transition("k1", "DISPATCHING");
+  assert.throws(() => outbox.recordOutcome("k1", "CONFIRMED_NO_EFFECT"), /EVIDENCE_REQUIRED/);
+  assert.throws(() => outbox.recordOutcome("k1", "CONFIRMED_NO_EFFECT", { timeout: true }), /OUTCOME_EVIDENCE_MISMATCH/);
+  assert.equal(outbox.get("k1").state, "DISPATCHING");
 });
 
 test("unknown outcome cannot be requeued even through retry helper", () => {
