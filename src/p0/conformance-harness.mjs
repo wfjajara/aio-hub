@@ -132,8 +132,48 @@ export function validateConformanceRun(run) {
  * it MUST NOT emit VERIFIED. Even a complete, correctly bound response remains
  * VERIFIER_ATTESTED until an independently reviewed trust service is deployed.
  */
+function validateVerifierReportEnvelope(report) {
+  if (!report || typeof report !== "object" || Array.isArray(report)) {
+    throw new TypeError("CONFORMANCE_REPORT_INVALID:OBJECT_REQUIRED");
+  }
+  if (report.schemaVersion !== CONFORMANCE_EVIDENCE_SCHEMA) {
+    throw new TypeError("CONFORMANCE_REPORT_INVALID:SCHEMA_VERSION");
+  }
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(report.runId ?? "")) {
+    throw new TypeError("CONFORMANCE_REPORT_INVALID:RUN_ID");
+  }
+  if (!COMMIT.test(report.commitSha ?? "")) {
+    throw new TypeError("CONFORMANCE_REPORT_INVALID:COMMIT_SHA");
+  }
+  if (!Array.isArray(report.results)) {
+    throw new TypeError("CONFORMANCE_REPORT_INVALID:RESULTS");
+  }
+  const known = new Set(CONFORMANCE_SCENARIOS.map(s => s.id));
+  const seen = new Set();
+  for (const item of report.results) {
+    if (!item || typeof item !== "object" || Array.isArray(item) || !known.has(item.id)) {
+      throw new TypeError("CONFORMANCE_REPORT_INVALID:SCENARIO_ID");
+    }
+    if (seen.has(item.id)) throw new TypeError("CONFORMANCE_REPORT_INVALID:DUPLICATE_SCENARIO");
+    seen.add(item.id);
+    if (item.evidenceReference !== null && item.evidenceReference !== undefined) {
+      if (!nonblank(item.evidenceReference)) {
+        throw new TypeError("CONFORMANCE_REPORT_INVALID:EVIDENCE_REFERENCE");
+      }
+      if (!SHA256.test(item.evidenceSha256 ?? "")) {
+        throw new TypeError("CONFORMANCE_REPORT_INVALID:EVIDENCE_SHA256");
+      }
+    } else if (item.evidenceSha256 !== null && item.evidenceSha256 !== undefined) {
+      throw new TypeError("CONFORMANCE_REPORT_INVALID:EVIDENCE_BINDING");
+    }
+  }
+}
+
 export async function verifyEvidenceAuthenticity(report, verifier) {
-  if (!report || !Array.isArray(report.results)) throw new TypeError("CONFORMANCE_REPORT_INVALID");
+  // Validate the complete caller-provided envelope before invoking any verifier.
+  // This is structural validation, not proof that the object originated from
+  // validateConformanceRun or that its evidence source is authentic.
+  validateVerifierReportEnvelope(report);
   const results = [];
   for (const item of report.results) {
     if (!item.evidenceReference) { results.push(item); continue; }
