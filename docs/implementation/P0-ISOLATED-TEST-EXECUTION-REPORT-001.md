@@ -9,8 +9,11 @@ Executed the two reference-model test files from branch `feat/p0-blocker-resolut
 
 ## Results
 - Slice 001 reference model: 12 passed, 0 failed, 0 skipped.
-- Slice 002 ports/outbox: 11 passed, 0 failed, 0 skipped.
-- Combined: **23 passed, 0 failed, 0 skipped**.
+- Slice 002 ports/outbox: 13 passed, 0 failed, 0 skipped.
+- Combined after the retry-state correction: **25 passed, 0 failed, 0 skipped**.
+
+## Correction discovered during continued audit
+The initial outbox model allowed `assertRetryable()` to return true after confirmed no-effect but did not provide a legal transition back to `PENDING`. This made the retry authorization incomplete as an executable workflow. The model now allows `NO_EFFECT -> PENDING` only through `requeueAfterConfirmedNoEffect()`, which first revalidates the authoritative no-effect state. Tests prove a second dispatch increments the attempt count and unknown outcomes remain blocked.
 
 ## Coverage represented
 - In-memory reservation exclusivity, lease expiry/takeover, monotonic fencing token, renewal rejection, and simulated stale-token rejection.
@@ -31,8 +34,8 @@ These are tests of an in-memory reference model only. They do NOT demonstrate:
 - restore/backup behavior or independent security/QA homologation.
 
 ## Status
-- Slice 001: implemented reference model; tests executed and passed.
-- Slice 002: implemented reference ports/outbox model; tests executed and passed.
+- Slice 001: implemented reference model; 12 tests executed and passed.
+- Slice 002: implemented reference ports/outbox model with safe retry requeue; 13 tests executed and passed.
 - AUD9-01 Reservation & Fencing: **OPEN / P0**.
 - AUD9-02 DestinationContract: **OPEN / P0**.
 - No production approval, merge, deployment, database selection, or blocker closure is implied.
