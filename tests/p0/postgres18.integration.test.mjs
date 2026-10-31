@@ -240,8 +240,8 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
             ownerId:accepted.ownerId,commandId:accepted.commandId,outboxId:accepted.outboxId,
             workerId:"contract-test-worker",contractId,contractVersion:"1",contractSha256:digest
           }),
-          (error) => error instanceof CoordinationBlockedError &&
-            error.code==="DISPATCH_DESTINATION_CONTRACT_NOT_APPROVED_OR_BOUND"
+          (error) => error instanceof CoordinationConflictError &&
+            error.code==="DISPATCH_OUTBOX_CLAIM_NOT_CURRENT"
         );
         const reconciling = await adapter.beginDispatchReconciliation({
           attemptId:gate.attemptId,workerId:"contract-test-worker",
