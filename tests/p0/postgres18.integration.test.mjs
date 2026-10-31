@@ -259,6 +259,47 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
         await pool.query(
           "UPDATE destination_contracts SET approval_state='APPROVED' WHERE contract_id=$1",[contractId]
         );
+
+        // An expired worker claim must fail closed before a dispatch intent exists.
+        await pool.query(
+          "UPDATE outbox SET claim_until=clock_timestamp()-interval '1 second' WHERE outbox_id=$1",
+          [accepted.outboxId]
+        );
+        await assert.rejects(
+          () => adapter.lockDispatchForContract(gateInput),
+          error => error instanceof CoordinationConflictError &&
+            error.code === "DISPATCH_OUTBOX_CLAIM_NOT_CURRENT"
+        );
+        const noAttemptAfterExpiredClaim = await pool.query(
+          "SELECT count(*)::int AS n FROM dispatch_attempts WHERE outbox_id=$1",
+          [accepted.outboxId]
+        );
+        assert.equal(noAttemptAfterExpiredClaim.rows[0].n,0);
+        await pool.query(
+          "UPDATE outbox SET claim_until=clock_timestamp()+interval '1 minute' WHERE outbox_id=$1",
+          [accepted.outboxId]
+        );
+
+        // A current worker claim cannot compensate for an expired reservation lease.
+        await pool.query(
+          "UPDATE coordination_scopes SET lease_until=clock_timestamp()-interval '1 second' WHERE scope_id=$1",
+          [scopeId]
+        );
+        await assert.rejects(
+          () => adapter.lockDispatchForContract(gateInput),
+          error => error instanceof CoordinationConflictError &&
+            error.code === "STALE_FENCING_TOKEN_REJECTED"
+        );
+        const noAttemptAfterExpiredAuthorityLease = await pool.query(
+          "SELECT count(*)::int AS n FROM dispatch_attempts WHERE outbox_id=$1",
+          [accepted.outboxId]
+        );
+        assert.equal(noAttemptAfterExpiredAuthorityLease.rows[0].n,0);
+        await pool.query(
+          "UPDATE coordination_scopes SET lease_until=clock_timestamp()+interval '1 minute' WHERE scope_id=$1",
+          [scopeId]
+        );
+
         const gate = await adapter.lockDispatchForContract({
           scopeId,authorityEpoch:contractEpoch,fencingGeneration:accepted.fencingGeneration,
           ownerId:accepted.ownerId,commandId:accepted.commandId,outboxId:accepted.outboxId,
