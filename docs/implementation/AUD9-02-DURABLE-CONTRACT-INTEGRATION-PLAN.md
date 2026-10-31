@@ -133,3 +133,11 @@ The current PostgreSQL 18 integration harness now exercises `lockDispatchForCont
 Successful CI evidence: PostgreSQL 18 run 41187162864; P0 contract tests 41187162822; runtime tests 41187162913. The expired-claim and expired-authority-lease cases assert zero dispatch-attempt rows after rejection.
 
 Scope remains bounded to the isolated PostgreSQL integration harness and test verifier. No live destination adapter, destination-native fencing, authenticated provider readback, or production remote-effect proof has been established. AUD9-02 and AUD9-01 remain OPEN/P0.
+
+## Evidence update — 2026-10-31 (protected sandbox payload integrity)
+
+The in-memory protected destination sandbox now recomputes the canonical SHA-256 digest from a structured-cloned payload snapshot before accepting an effect. The committed snapshot is recursively frozen so mutation of the caller's original object or the returned readback object cannot silently change the stored in-memory effect. The regression test verifies both mutation paths.
+
+Commit `afe16a9056a50530cf1b56a4f2779a2089da0c3e` passed P0 Contract Tests run 41187665031, Runtime Tests run 41187665083, and PostgreSQL 18 Integration run 41187665023 (all SUCCESS). These runs validate the repository test suites only; the new payload-snapshot behavior remains an in-memory conformance model.
+
+No real provider transport, durable destination, destination-native fencing, authenticated remote readback, crash recovery, restore/epoch rotation, or exactly-once external effect is established. AUD9-01 and AUD9-02 remain OPEN/P0; no production dispatch, merge, or deployment is authorized.
