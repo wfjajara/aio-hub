@@ -279,7 +279,8 @@ export class PostgresCoordinationAdapter {
          JOIN commands c ON c.command_id=o.command_id
          LEFT JOIN destination_contracts dc ON dc.contract_id=$3
          WHERE o.outbox_id=$1 AND c.command_id=$2
-         FOR UPDATE OF o,c`,
+         FOR UPDATE OF o,c
+         FOR SHARE OF dc`,
         [outboxId,commandId,contractId]
       );
       const b = binding.rows[0];
