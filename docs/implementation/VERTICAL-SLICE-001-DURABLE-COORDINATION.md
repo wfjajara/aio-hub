@@ -48,3 +48,24 @@ Target: PostgreSQL 18 in a disposable local/test environment only.
 ## Current honest state
 
 Repository code and SQL are present. The test file is authored but has not yet been executed against a local Node/PostgreSQL runtime in this work session. No PostgreSQL service, cloud provider, paid plan, credential, external destination, CI run, migration execution, production environment, or pilot has been provisioned or verified. AUD9-01 and AUD9-02 remain OPEN/P0 until the checklist is demonstrated.
+
+## Remediation pass 001 — 2026-10-31
+
+The first adapter review findings were addressed in the branch:
+
+- Expired ACTIVE reservation rows are changed to EXPIRED using PostgreSQL time before a replacement reservation is inserted, avoiding collision with the partial unique index.
+- Lease validity checks now use PostgreSQL `clock_timestamp()`; application-host `Date.now()` is not used for authority decisions.
+- An explicit idempotency key is mandatory. A transaction-scoped PostgreSQL advisory lock serializes retries for the same key.
+- Same-key/same-intent requests return the durable prior command/outbox/reservation identifiers. Same-key/different-intent requests fail with `IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_INTENT`.
+- Payload hashing uses canonical key ordering for JSON objects.
+- Contract tests now cover transaction behavior, restore lock, reservation expiry SQL path, same-intent replay, changed-intent rejection, and required authority fields.
+- Added GitHub Actions workflow `.github/workflows/p0-contract-tests.yml` to run `npm run test:p0` on relevant PR/push changes.
+
+### Verification state
+
+- Source and test files were read back from the feature branch after writes.
+- GitHub Actions workflow file was created and commit recorded.
+- No workflow run was returned for the workflow commit at the time of verification.
+- The test suite has not yet been demonstrated passing in GitHub Actions or against a real PostgreSQL 18 instance.
+- Concurrency, transaction rollback under database faults, process crash recovery, epoch restore/rotation, and destination-side fencing/readback remain unproven.
+- AUD9-01 remains OPEN/P0. No merge, production deployment, or pilot authorization is implied by this remediation pass.
