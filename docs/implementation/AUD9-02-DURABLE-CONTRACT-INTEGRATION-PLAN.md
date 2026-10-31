@@ -124,3 +124,12 @@ A green CI badge alone does not close either audit. This document records the im
 The repository's PostgreSQL 18 integration run 41185389908 (https://github.com/wfjajara/aio-hub/actions/runs/41185389908) is recorded as successful and supports only the database scenarios enumerated in the corresponding integration harness: migration/readback, concurrent reservation acquisition, same-key retry convergence, lease-expiry fencing generation, RESTORE_LOCKED, and changed-intent rejection. It does not establish contract-gated dispatch. The adapter's lockDispatchForAuthority still lacks persisted approved-contract loading/version binding and no external dispatcher or destination-side enforcement has been demonstrated.
 
 The workflow .github/workflows/postgres18-integration.yml is configured with workflow_dispatch, pull_request, and branch-scoped push triggers; any previous statement that it is manual-only is superseded. AUD9-02 remains OPEN/P0. AUD9-01 remains OPEN/P0 for crash/recovery/restore and independent epoch/destination rejection proof. Green CI does not close either audit.
+
+
+## Evidence update — 2026-10-31
+
+The current PostgreSQL 18 integration harness now exercises `lockDispatchForContract()` and verifies persisted contract identity/version/digest and approval checks, rejection of suspended and revoked contracts, deterministic serialization against concurrent revocation, rejection of expired worker claims and expired authority leases, and durable dispatch-intent persistence. The tests also verify that ambiguous provider outcomes remain UNKNOWN and block retry, and that outcome finalization is blocked if the contract is revoked during verification.
+
+Successful CI evidence: PostgreSQL 18 run 41187162864; P0 contract tests 41187162822; runtime tests 41187162913. The expired-claim and expired-authority-lease cases assert zero dispatch-attempt rows after rejection.
+
+Scope remains bounded to the isolated PostgreSQL integration harness and test verifier. No live destination adapter, destination-native fencing, authenticated provider readback, or production remote-effect proof has been established. AUD9-02 and AUD9-01 remain OPEN/P0.
