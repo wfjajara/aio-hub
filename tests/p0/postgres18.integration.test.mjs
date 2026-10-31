@@ -722,14 +722,14 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
           const authority={scopeId:accepted.scopeId,ownerId:accepted.ownerId,
             authorityEpoch:accepted.authorityEpoch,fencingGeneration:accepted.fencingGeneration};
           let executeCalls=0,readbackCalls=0;
-          const result=await dispatchClaimedOutboxItem({
+          const result=await Promise.race([dispatchClaimedOutboxItem({
             coordination:workerCoordination,claimed,authority,workerId,
             adapter:fakeProvider({
               execute:async()=>{executeCalls++;return {reference:"integrated-execution-001"};},
               readback:async()=>{readbackCalls++;return {outcome:"COMMITTED",reference:"integrated-readback-001"};}
             }),
             recovery:{reconcilerId:workerId,authorizationRef:"isolated-worker-reconciler",leaseMs:30000}
-          });
+          }), new Promise((_,reject)=>setTimeout(()=>reject(new Error("INTEGRATED_WORKER_TIMEOUT")),5000))]);
           assert.equal(result.state,"COMMITTED");
           assert.equal(result.retryAllowed,false);
           assert.equal(result.recoveryLeaseReleased,true);
