@@ -227,6 +227,36 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
           (error) => error instanceof CoordinationBlockedError &&
             error.code==="DISPATCH_DESTINATION_CONTRACT_NOT_APPROVED_OR_BOUND"
         );
+
+        // An ambiguous provider response remains unresolved and blocks retry.
+        const unknown = await adapter.markDispatchAttemptUnknown({
+          attemptId:gate.attemptId,workerId:"contract-test-worker",reason:"simulated-timeout-no-provider-response"
+        });
+        assert.equal(unknown.state,"UNKNOWN");
+        assert.equal(unknown.retryAllowed,false);
+        await assert.rejects(
+          () => adapter.lockDispatchForContract({
+            scopeId,authorityEpoch:epoch,fencingGeneration:accepted.fencingGeneration,
+            ownerId:accepted.ownerId,commandId:accepted.commandId,outboxId:accepted.outboxId,
+            workerId:"contract-test-worker",contractId,contractVersion:"1",contractSha256:digest
+          }),
+          (error) => error instanceof CoordinationBlockedError &&
+            error.code==="DISPATCH_DESTINATION_CONTRACT_NOT_APPROVED_OR_BOUND"
+        );
+        const reconciling = await adapter.beginDispatchReconciliation({
+          attemptId:gate.attemptId,workerId:"contract-test-worker",
+          reconciliationReference:"isolated-test-reconciliation-001"
+        });
+        assert.equal(reconciling.state,"RECONCILING");
+        assert.equal(reconciling.retryAllowed,false);
+        const persistedLifecycle = await pool.query(
+          `SELECT a.state,o.state AS outbox_state,o.last_outcome_evidence
+           FROM dispatch_attempts a JOIN outbox o USING(outbox_id) WHERE a.attempt_id=$1`,
+          [gate.attemptId]
+        );
+        assert.equal(persistedLifecycle.rows[0].state,"RECONCILING");
+        assert.equal(persistedLifecycle.rows[0].outbox_state,"BLOCKED");
+        assert.equal(persistedLifecycle.rows[0].last_outcome_evidence.state,"UNKNOWN");
       });
 
       await t.test("changed intent under an existing idempotency key is rejected", async () => {
