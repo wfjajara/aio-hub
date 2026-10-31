@@ -2,6 +2,15 @@ name: PostgreSQL 18 Integration
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feat/aio-hub-durable-vertical-slice-001
+    paths:
+      - ".github/workflows/postgres18-integration.yml"
+      - "db/migrations/**"
+      - "src/p0/**"
+      - "tests/p0/**"
+      - "package.json"
 
 permissions:
   contents: read
