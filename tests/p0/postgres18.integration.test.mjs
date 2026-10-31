@@ -877,6 +877,28 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
             reconciler_id:"fresh-process-reconciler",generation:"1"
           });
         });
+        
+        await contractTest.test("PostgreSQL recovery discovery returns only current-epoch UNKNOWN attempts",async()=>{
+          const {accepted}=await makeWorkerItem("supervisor-discovery");
+          const claimed=await adapter.claimNext("discovery-original-worker",60000);
+          assert.ok(claimed);
+          assert.equal(claimed.outbox_id,accepted.outboxId);
+          const gate=await workerCoordination.lockDispatchForContract({
+            scopeId:accepted.scopeId,authorityEpoch:accepted.authorityEpoch,
+            fencingGeneration:accepted.fencingGeneration,ownerId:accepted.ownerId,
+            commandId:accepted.commandId,outboxId:accepted.outboxId,
+            workerId:"discovery-original-worker",contractId,contractVersion:"1",contractSha256:digest
+          });
+          await workerCoordination.markDispatchAttemptUnknown({
+            attemptId:gate.attemptId,workerId:"discovery-original-worker",
+            reason:"supervisor-discovery-test"
+          });
+          const discovered=await adapter.listRecoverableDispatchAttempts({
+            authorityEpoch:accepted.authorityEpoch,limit:100
+          });
+          assert.ok(discovered.some(row=>row.attempt_id===gate.attemptId && row.state==="UNKNOWN"));
+          assert.ok(discovered.every(row=>row.authority_epoch===accepted.authorityEpoch));
+        });
       });
 
       await t.test("changed intent under an existing idempotency key is rejected", async () => {
