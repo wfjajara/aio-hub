@@ -9,6 +9,13 @@ export class CoordinationBlockedError extends Error {
 }
 
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
+const canonicalJson = (value) => {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+};
 const required = (obj, keys) => keys.filter((k) => obj?.[k] === undefined || obj[k] === null || obj[k] === "");
 
 export class PostgresCoordinationAdapter {
@@ -23,15 +30,15 @@ export class PostgresCoordinationAdapter {
    * No external effect is performed by this method.
    */
   async acceptAndReserve(input) {
-    const missing = required(input, ["scopeId","ownerId","tenantId","operation","destinationId","authorizationRef"]);
+    const missing = required(input, ["scopeId","ownerId","tenantId","operation","destinationId","authorizationRef","idempotencyKey"]);
     if (missing.length) throw new TypeError(`COMMAND_MISSING:${missing.join(",")}`);
     if (!Number.isSafeInteger(input.leaseMs) || input.leaseMs <= 0) throw new TypeError("LEASE_MS_INVALID");
-    const payloadText = JSON.stringify(input.payload ?? {});
+    const payloadText = canonicalJson(input.payload ?? {});
     const payloadDigest = sha256(payloadText);
     const commandId = input.commandId ?? randomUUID();
     const reservationId = randomUUID();
     const outboxId = randomUUID();
-    const idempotencyKey = input.idempotencyKey ?? [input.tenantId,input.operation,commandId].map(encodeURIComponent).join(":");
+    const idempotencyKey = input.idempotencyKey;
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
