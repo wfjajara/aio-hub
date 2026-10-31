@@ -354,7 +354,7 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
             error.code === "RECOVERY_OWNED_BY_LIVE_RECONCILER"
         );
         await new Promise(resolve => setTimeout(resolve,100));
-        const takeover = await recoveryAdapter.acquireRecoveryOwnership({
+        let takeover = await recoveryAdapter.acquireRecoveryOwnership({
           attemptId:gate.attemptId,recoveryId:randomUUID(),reconcilerId:"reconciler-B",
           authorizationRef:"isolated-approved-reconciler",authorityEpoch:contractEpoch,leaseMs:1000
         });
@@ -382,6 +382,36 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
           (error) => error instanceof CoordinationBlockedError &&
             error.code==="AUTHORITATIVE_EVIDENCE_VERIFIER_NOT_CONFIGURED"
         );
+
+        // The ownership lease must still be live at finalization, not only
+        // before the provider readback begins. Simulate expiry during verification.
+        const expiringVerifierAdapter = new PostgresCoordinationAdapter(pool, {
+          evidenceVerifier: async ({outcome,evidenceReference}) => {
+            await pool.query(
+              "UPDATE dispatch_recovery_ownership SET lease_until=clock_timestamp()-interval '1 second' WHERE recovery_id=$1",
+              [takeover.recoveryId]
+            );
+            return {
+              verified:true,authorityId:"isolated-test-authority",
+              reference:evidenceReference,
+              sha256:createHash("sha256").update(`verified:${outcome}:${evidenceReference}`).digest("hex")
+            };
+          }
+        });
+        await assert.rejects(
+          () => expiringVerifierAdapter.verifyDispatchOutcome({
+            attemptId:gate.attemptId,
+            recoveryOwnership:{recoveryId:takeover.recoveryId,reconcilerId:"reconciler-B",generation:2,authorityEpoch:contractEpoch},
+            outcome:"NO_EFFECT",evidenceReference:"expired-lease-during-readback"
+          }),
+          error => error instanceof CoordinationConflictError &&
+            error.code === "RECOVERY_OWNERSHIP_NOT_CURRENT"
+        );
+        takeover = await recoveryAdapter.acquireRecoveryOwnership({
+          attemptId:gate.attemptId,recoveryId:randomUUID(),reconcilerId:"reconciler-B",
+          authorizationRef:"isolated-approved-reconciler",authorityEpoch:contractEpoch,leaseMs:1000
+        });
+        assert.equal(takeover.generation,3);
 
         // Positive path uses a deterministic test verifier only. This does not
         // represent a live provider integration or production authority.
@@ -433,7 +463,7 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
           [gate.attemptId]
         );
         assert.deepEqual(ownershipHistory.rows.map(row=>[row.state,Number(row.generation)]),
-          [["EXPIRED",1],["RELEASED",2]]);
+          [["EXPIRED",1],["EXPIRED",2],["RELEASED",3]]);
         await assert.rejects(
           () => verifiedAdapter.verifyDispatchOutcome({
             attemptId:gate.attemptId,workerId:"contract-test-worker",
