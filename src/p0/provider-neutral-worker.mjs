@@ -93,6 +93,13 @@ export async function dispatchClaimedOutboxItem({
       gate.destinationId !== claimed.destination_id || gate.operation !== claimed.operation) {
     throw new Error("WORKER_DURABLE_DISPATCH_GATE_REJECTED");
   }
+  const expectedEnforcement = {
+    DESTINATION_FENCING: "NATIVE_FENCING",
+    IDEMPOTENCY_AND_AUTHORITATIVE_READBACK: "IDEMPOTENCY_AND_READBACK"
+  }[capability.enforcementMode];
+  if (!expectedEnforcement || gate.fencingMode !== expectedEnforcement) {
+    throw new Error("WORKER_ADAPTER_ENFORCEMENT_CONTRACT_MISMATCH");
+  }
 
   const intent = Object.freeze({
     commandId: claimed.command_id,
