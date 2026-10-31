@@ -257,6 +257,14 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
         assert.equal(persistedLifecycle.rows[0].state,"RECONCILING");
         assert.equal(persistedLifecycle.rows[0].outbox_state,"BLOCKED");
         assert.equal(persistedLifecycle.rows[0].last_outcome_evidence.state,"UNKNOWN");
+        await assert.rejects(
+          () => adapter.verifyDispatchOutcome({
+            attemptId:gate.attemptId,workerId:"contract-test-worker",
+            outcome:"NO_EFFECT",evidenceReference:"untrusted-worker-claim"
+          }),
+          (error) => error instanceof CoordinationBlockedError &&
+            error.code==="AUTHORITATIVE_EVIDENCE_VERIFIER_NOT_CONFIGURED"
+        );
       });
 
       await t.test("changed intent under an existing idempotency key is rejected", async () => {
