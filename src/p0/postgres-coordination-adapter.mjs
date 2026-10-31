@@ -201,6 +201,87 @@ export class PostgresCoordinationAdapter {
     } finally { client.release(); }
   }
 
+
+  /**
+   * Mandatory durable gate immediately before a protected destination effect.
+   * Unlike lockDispatchForAuthority (legacy local-authority check), this method
+   * also binds the claimed outbox item to an exact APPROVED contract version.
+   * It performs no external effect; the destination adapter must still enforce
+   * native fencing or the contract's idempotency + authoritative-readback mode.
+   */
+  async lockDispatchForContract({ scopeId, authorityEpoch, fencingGeneration, ownerId,
+    commandId, outboxId, workerId, contractId, contractVersion, contractSha256 }) {
+    const missing = required({scopeId,authorityEpoch,fencingGeneration,ownerId,
+      commandId,outboxId,workerId,contractId,contractVersion,contractSha256},
+      ["scopeId","authorityEpoch","fencingGeneration","ownerId","commandId","outboxId",
+       "workerId","contractId","contractVersion","contractSha256"]);
+    if (missing.length) throw new TypeError(`DISPATCH_CONTRACT_BINDING_MISSING:${missing.join(",")}`);
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const control = await client.query(
+        "SELECT authority_epoch,operational_state FROM coordination_control WHERE singleton=TRUE FOR SHARE"
+      );
+      if (control.rowCount !== 1 || control.rows[0].operational_state !== "ACTIVE" ||
+          control.rows[0].authority_epoch !== authorityEpoch) {
+        throw new CoordinationBlockedError("DISPATCH_AUTHORITY_NOT_CURRENT");
+      }
+      const binding = await client.query(
+        `SELECT o.state,o.claim_owner,o.claim_until,o.destination_id,o.operation,
+                o.contract_id AS outbox_contract_id,o.contract_version AS outbox_contract_version,
+                o.contract_sha256 AS outbox_contract_sha256,
+                c.command_id,c.contract_id AS command_contract_id,
+                c.contract_version AS command_contract_version,c.contract_sha256 AS command_contract_sha256,
+                dc.destination_id AS contract_destination_id,dc.operation AS contract_operation,
+                dc.version AS persisted_contract_version,dc.approval_state,dc.contract_document,
+                dc.contract_sha256 AS persisted_contract_sha256,dc.fencing_mode
+         FROM outbox o
+         JOIN commands c ON c.command_id=o.command_id
+         LEFT JOIN destination_contracts dc ON dc.contract_id=$4
+         WHERE o.outbox_id=$1 AND c.command_id=$2
+         FOR UPDATE OF o,c`,
+        [outboxId,commandId,scopeId,contractId]
+      );
+      const b = binding.rows[0];
+      if (!b || b.command_id !== commandId || b.state !== "CLAIMED" ||
+          b.claim_owner !== workerId || !b.claim_until || new Date(b.claim_until) <= new Date()) {
+        throw new CoordinationConflictError("DISPATCH_OUTBOX_CLAIM_NOT_CURRENT");
+      }
+      if (b.outbox_contract_id !== contractId || b.command_contract_id !== contractId ||
+          b.outbox_contract_version !== contractVersion || b.command_contract_version !== contractVersion ||
+          b.outbox_contract_sha256 !== contractSha256 || b.command_contract_sha256 !== contractSha256 ||
+          b.persisted_contract_version !== contractVersion || b.persisted_contract_sha256 !== contractSha256 ||
+          b.approval_state !== "APPROVED" || !b.contract_document ||
+          b.contract_destination_id !== b.destination_id || b.contract_operation !== b.operation) {
+        throw new CoordinationBlockedError("DISPATCH_DESTINATION_CONTRACT_NOT_APPROVED_OR_BOUND");
+      }
+      const calculatedDigest = sha256(canonicalJson(b.contract_document));
+      if (calculatedDigest !== contractSha256) {
+        throw new CoordinationBlockedError("DISPATCH_DESTINATION_CONTRACT_DIGEST_MISMATCH");
+      }
+      if (b.fencing_mode === "MANUAL_ONLY") {
+        throw new CoordinationBlockedError("DESTINATION_CONTRACT_MANUAL_ONLY");
+      }
+      const scope = await client.query(
+        `SELECT current_owner_id,fencing_generation,authority_epoch,
+                (lease_until > clock_timestamp()) AS lease_live
+         FROM coordination_scopes WHERE scope_id=$1 FOR UPDATE`,
+        [scopeId]
+      );
+      const row = scope.rows[0];
+      if (!row || row.current_owner_id !== ownerId || row.authority_epoch !== authorityEpoch ||
+          Number(row.fencing_generation) !== fencingGeneration || row.lease_live !== true) {
+        throw new CoordinationConflictError("STALE_FENCING_TOKEN_REJECTED");
+      }
+      await client.query("COMMIT");
+      return Object.freeze({authorized:true,contractId,contractVersion,contractSha256,
+        destinationId:b.destination_id,operation:b.operation,fencingMode:b.fencing_mode});
+    } catch (error) {
+      try { await client.query("ROLLBACK"); } catch {}
+      throw error;
+    } finally { client.release(); }
+  }
+
   async lockDispatchForAuthority({ scopeId, authorityEpoch, fencingGeneration, ownerId }) {
     const client = await this.pool.connect();
     try {
