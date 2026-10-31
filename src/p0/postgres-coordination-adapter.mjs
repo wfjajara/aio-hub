@@ -393,9 +393,9 @@ export class PostgresCoordinationAdapter {
         [updated.rows[0].outbox_id,JSON.stringify({state:'UNKNOWN',reason})]
       );
       await client.query(
-        `INSERT INTO execution_events(event_id,event_type,aggregate_type,aggregate_id,evidence)
-         VALUES($1,'DISPATCH_ATTEMPT_OUTCOME_UNKNOWN','dispatch_attempt',$2,$3::jsonb)`,
-        [randomUUID(),attemptId,JSON.stringify({outboxId:updated.rows[0].outbox_id,
+        `INSERT INTO execution_events(event_id,correlation_id,event_type,aggregate_type,aggregate_id,evidence)
+         VALUES($1,$2,'DISPATCH_ATTEMPT_OUTCOME_UNKNOWN','dispatch_attempt',$3,$4::jsonb)`,
+        [randomUUID(),attemptId,attemptId,JSON.stringify({outboxId:updated.rows[0].outbox_id,
           attemptNumber:updated.rows[0].attempt_number,reason})]
       );
       await client.query("COMMIT");
@@ -422,9 +422,9 @@ export class PostgresCoordinationAdapter {
       );
       if (updated.rowCount !== 1) throw new CoordinationConflictError("DISPATCH_ATTEMPT_NOT_RECONCILABLE");
       await client.query(
-        `INSERT INTO execution_events(event_id,event_type,aggregate_type,aggregate_id,evidence)
-         VALUES($1,'DISPATCH_RECONCILIATION_STARTED','dispatch_attempt',$2,$3::jsonb)`,
-        [randomUUID(),attemptId,JSON.stringify({outboxId:updated.rows[0].outbox_id,
+        `INSERT INTO execution_events(event_id,correlation_id,event_type,aggregate_type,aggregate_id,evidence)
+         VALUES($1,$2,'DISPATCH_RECONCILIATION_STARTED','dispatch_attempt',$3,$4::jsonb)`,
+        [randomUUID(),attemptId,attemptId,JSON.stringify({outboxId:updated.rows[0].outbox_id,
           attemptNumber:updated.rows[0].attempt_number,reconciliationReference})]
       );
       await client.query("COMMIT");
