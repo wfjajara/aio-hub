@@ -543,7 +543,10 @@ export class PostgresCoordinationAdapter {
       throw new TypeError("RECOVERY_MONITOR_LIMIT_INVALID");
     }
     const client=await this.pool.connect();
+    let transactionOpen=false;
     try {
+      await client.query("BEGIN READ ONLY");
+      transactionOpen=true;
       const result=await client.query(
         `SELECT cc.authority_epoch,
           (SELECT COUNT(*)::int FROM dispatch_attempts a WHERE a.authority_epoch=cc.authority_epoch AND a.state='UNKNOWN') AS unknown_attempts,
@@ -580,7 +583,14 @@ export class PostgresCoordinationAdapter {
       );
       const row=result.rows[0];
       if (!row) throw new CoordinationBlockedError("RECOVERY_MONITOR_AUTHORITY_NOT_INITIALIZED");
+      await client.query("COMMIT");
+      transactionOpen=false;
       return Object.freeze({...row,recent_attempts:Object.freeze(row.recent_attempts??[])});
+    } catch (error) {
+      if (transactionOpen) {
+        try { await client.query("ROLLBACK"); } catch { /* preserve original failure */ }
+      }
+      throw error;
     } finally { client.release(); }
   }
 
