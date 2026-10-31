@@ -59,7 +59,7 @@ test("same idempotency key and intent returns the durable prior result",async()=
   const existing={
     command_id:"cmd-existing",tenant_id:"tenant-a",operation:"internal.test",scope_id:"test-scope",
     owner_id:"worker-old",reservation_id:"res-existing",fencing_generation:8,authority_epoch:epoch,
-    idempotency_key:"idem-001",payload_sha256:"2f9f6c4a9d3b8f4a2e8f4d7c9b1a6e3f5c7d9a1b3e5f7c9d1a3b5e7f9c1d3a5b",
+    idempotency_key:"idem-001",lease_ms:30000,payload_sha256:"2f9f6c4a9d3b8f4a2e8f4d7c9b1a6e3f5c7d9a1b3e5f7c9d1a3b5e7f9c1d3a5b",
     authorization_ref:"CEO-AUTH-2026-10-31",outbox_id:"out-existing",destination_id:"aio-hub-internal-sandbox",
     lease_until:"2026-10-31T12:00:00Z"
   };
@@ -80,6 +80,23 @@ test("same idempotency key with changed intent is rejected",async()=>{
     command_id:"cmd-existing",tenant_id:"tenant-a",operation:"internal.test",scope_id:"test-scope",
     owner_id:"worker-old",reservation_id:"res-existing",fencing_generation:8,authority_epoch:epoch,
     idempotency_key:"idem-001",payload_sha256:createHash("sha256").update(JSON.stringify({safe:false})).digest("hex"),
+    authorization_ref:"CEO-AUTH-2026-10-31",outbox_id:"out-existing",destination_id:"aio-hub-internal-sandbox",
+    lease_until:"2026-10-31T12:00:00Z"
+  };
+  const pool=fakePool({replayRows:[existing]});
+  await assert.rejects(()=>new PostgresCoordinationAdapter(pool).acceptAndReserve(validInput()),
+    (error)=>error instanceof CoordinationConflictError && error.code==="IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_INTENT");
+  assert.ok(pool.calls.some(x=>x.sql==="ROLLBACK"));
+});
+
+
+test("same idempotency key with changed lease duration is rejected",async()=>{
+  const { createHash } = await import("node:crypto");
+  const existing={
+    command_id:"cmd-existing",tenant_id:"tenant-a",operation:"internal.test",scope_id:"test-scope",
+    owner_id:"worker-old",reservation_id:"res-existing",fencing_generation:8,authority_epoch:epoch,
+    idempotency_key:"idem-001",lease_ms:45000,
+    payload_sha256:createHash("sha256").update(JSON.stringify({safe:true})).digest("hex"),
     authorization_ref:"CEO-AUTH-2026-10-31",outbox_id:"out-existing",destination_id:"aio-hub-internal-sandbox",
     lease_until:"2026-10-31T12:00:00Z"
   };
