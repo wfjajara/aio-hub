@@ -898,6 +898,11 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
           });
           assert.ok(discovered.some(row=>row.attempt_id===gate.attemptId && row.state==="UNKNOWN"));
           assert.ok(discovered.every(row=>row.authority_epoch===accepted.authorityEpoch));
+          const snapshot=await adapter.getRecoveryOperationsSnapshot({limit:10});
+          assert.equal(snapshot.authority_epoch,accepted.authorityEpoch);
+          assert.ok(Number(snapshot.unknown_attempts)>=1);
+          assert.ok(snapshot.recent_attempts.some(row=>row.attempt_id===gate.attemptId));
+          assert.ok(Number(snapshot.human_review_count)>=1);
         });
       });
 
