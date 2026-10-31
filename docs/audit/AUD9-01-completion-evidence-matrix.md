@@ -171,3 +171,15 @@ The successful PostgreSQL 18 run is bounded evidence and does not close AUD9-01 
 | Crash recovery and independent restore/epoch rotation | OPEN | Full external recovery protocol not demonstrated |
 
 These results prove only the named isolated test scenarios. AUD9-01 and AUD9-02 remain OPEN/P0; no production dispatch or external effect is authorized.
+
+## N. Protected destination sandbox payload integrity — 2026-10-31
+
+| Criterion | Status | Evidence / remaining condition |
+|---|---|---|
+| Recompute canonical SHA-256 from supplied payload before in-memory effect | PASS — ISOLATED TEST | Commit 6db39952723c436561f43c1c0ccb06f2a6635627; forged digest rejected before effect write |
+| Snapshot payload before storage and isolate caller mutation | PASS — ISOLATED TEST | Commit afe16a9056a50530cf1b56a4f2779a2089da0c3e; structuredClone snapshot |
+| Prevent mutation through in-memory readback object | PASS — ISOLATED TEST | Commit afe16a9056a50530cf1b56a4f2779a2089da0c3e; recursive freeze and mutation regression test |
+| P0 contract, runtime and PostgreSQL 18 CI for latest commit | PASS | Runs 41187665031, 41187665083, 41187665023; all SUCCESS |
+| Destination-native atomic fencing / authenticated provider readback | OPEN | Sandbox is process-local and not a real destination adapter |
+
+This is bounded conformance-model evidence only. It does not establish durable or distributed storage, a remote effect boundary, destination-native fencing, authenticated readback, crash recovery or exactly-once effects. AUD9-01 and AUD9-02 remain OPEN/P0.
