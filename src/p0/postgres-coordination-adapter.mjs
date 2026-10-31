@@ -535,6 +535,56 @@ export class PostgresCoordinationAdapter {
    * process. This lookup is independent of the original outbox claim/worker.
    */
   /**
+   * Read-only operational snapshot for the recovery monitor. It exposes counts,
+   * bounded recent metadata and review candidates; it never claims provider truth.
+   */
+  async getRecoveryOperationsSnapshot({limit=25}={}) {
+    if (!Number.isSafeInteger(limit) || limit<1 || limit>100) {
+      throw new TypeError("RECOVERY_MONITOR_LIMIT_INVALID");
+    }
+    const client=await this.pool.connect();
+    try {
+      const result=await client.query(
+        `SELECT cc.authority_epoch,
+          (SELECT COUNT(*)::int FROM dispatch_attempts a WHERE a.authority_epoch=cc.authority_epoch AND a.state='UNKNOWN') AS unknown_attempts,
+          (SELECT COUNT(*)::int FROM dispatch_attempts a WHERE a.authority_epoch=cc.authority_epoch AND a.state='RECONCILING') AS reconciling_attempts,
+          (SELECT COUNT(*)::int FROM dispatch_recovery_ownership ro WHERE ro.authority_epoch=cc.authority_epoch AND ro.state='ACTIVE' AND ro.lease_until>clock_timestamp()) AS active_recovery_leases,
+          (SELECT COUNT(*)::int FROM dispatch_recovery_ownership ro WHERE ro.authority_epoch=cc.authority_epoch AND ro.state='ACTIVE' AND ro.lease_until<=clock_timestamp()) AS expired_recovery_leases,
+          (SELECT COALESCE(MAX(ro.generation),0)::bigint FROM dispatch_recovery_ownership ro WHERE ro.authority_epoch=cc.authority_epoch) AS max_recovery_generation,
+          (SELECT COUNT(*)::int FROM dispatch_attempts a WHERE a.authority_epoch=cc.authority_epoch AND a.state IN ('PARTIAL','CONFLICT','BLOCKED')) AS failed_or_conflicted,
+          (SELECT COUNT(*)::int FROM dispatch_attempts a WHERE a.authority_epoch=cc.authority_epoch AND
+            (a.state IN ('PARTIAL','CONFLICT','BLOCKED') OR
+             (a.state='UNKNOWN' AND NOT EXISTS (SELECT 1 FROM dispatch_recovery_ownership ro
+               WHERE ro.attempt_id=a.attempt_id AND ro.state='ACTIVE' AND ro.lease_until>clock_timestamp())) OR
+             (a.state='RECONCILING' AND NOT EXISTS (SELECT 1 FROM dispatch_recovery_ownership ro
+               WHERE ro.attempt_id=a.attempt_id AND ro.state='ACTIVE' AND ro.lease_until>clock_timestamp())))) AS human_review_count,
+          (SELECT ROUND(AVG(EXTRACT(EPOCH FROM (a.finished_at-a.started_at))*1000))::bigint
+             FROM dispatch_attempts a WHERE a.authority_epoch=cc.authority_epoch AND a.finished_at IS NOT NULL) AS avg_completion_ms,
+          COALESCE((SELECT json_agg(row_to_json(recent)) FROM (
+            SELECT a.attempt_id,a.state,a.destination_id,a.operation,a.started_at,a.finished_at,
+              ROUND(EXTRACT(EPOCH FROM (COALESCE(a.finished_at,clock_timestamp())-a.started_at))*1000)::bigint AS duration_ms,
+              latest.reconciler_id,latest.generation AS recovery_generation,latest.state AS recovery_lease_state,
+              latest.lease_until,
+              (a.state IN ('PARTIAL','CONFLICT','BLOCKED') OR
+               (a.state IN ('UNKNOWN','RECONCILING') AND
+                (latest.state IS DISTINCT FROM 'ACTIVE' OR latest.lease_until<=clock_timestamp()))) AS needs_human_review
+            FROM dispatch_attempts a
+            LEFT JOIN LATERAL (SELECT ro.reconciler_id,ro.generation,ro.state,ro.lease_until
+              FROM dispatch_recovery_ownership ro WHERE ro.attempt_id=a.attempt_id
+              ORDER BY ro.generation DESC LIMIT 1) latest ON TRUE
+            WHERE a.authority_epoch=cc.authority_epoch
+            ORDER BY a.started_at DESC,a.attempt_id ASC LIMIT $1
+          ) recent),'[]'::json) AS recent_attempts
+         FROM coordination_control cc WHERE cc.singleton=TRUE`,
+        [limit]
+      );
+      const row=result.rows[0];
+      if (!row) throw new CoordinationBlockedError("RECOVERY_MONITOR_AUTHORITY_NOT_INITIALIZED");
+      return Object.freeze({...row,recent_attempts:Object.freeze(row.recent_attempts??[])});
+    } finally { client.release(); }
+  }
+
+  /**
    * Bounded deterministic discovery only; each candidate must still acquire
    * its own durable recovery lease before any readback/finalization.
    */
