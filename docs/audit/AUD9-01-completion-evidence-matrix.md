@@ -143,3 +143,16 @@ This is an engine-neutral documentary proposal, not CTO sign-off, schema freeze,
 | AUD9-01 closure | BLOCKED | Implementation, tests, reviews and ratification remain outstanding |
 
 This package is documentary only. It does not establish operational readiness, does not authorize live tests or production use, and does not close AUD9-01 or AUD9-02. No runtime or external side effect was created or executed.
+
+
+## L. Evidence reconciliation — 2026-10-31
+
+| Criterion | Status | Evidence / remaining condition |
+|---|---|---|
+| PostgreSQL 18 integration workflow execution | PASS — BOUNDED TEST SCOPE | GitHub Actions run 41185389908; successful run for migration/readback, concurrent reservation, same-key retry convergence, lease-expiry fencing generation, RESTORE_LOCKED and changed-intent rejection |
+| Workflow trigger configuration | VERIFIED — AUTOMATIC AND MANUAL | .github/workflows/postgres18-integration.yml includes workflow_dispatch, pull_request and branch-scoped push; prior manual-only description is superseded |
+| Contract-gated dispatch | OPEN | Persisted approved-contract loading and exact version/digest binding not demonstrated in dispatch gate |
+| External destination fencing / authoritative readback | OPEN | No destination-side enforcement or authenticated readback evidence |
+| Crash recovery, backup restore and independent epoch rotation | OPEN / NOT PROVEN | No destructive recovery evidence in the cited run |
+
+The successful PostgreSQL 18 run is bounded evidence and does not close AUD9-01 or AUD9-02. AUD9-01 remains OPEN/BLOCKER; AUD9-02 remains independently OPEN/P0. No production or external dispatch authorization is implied.
