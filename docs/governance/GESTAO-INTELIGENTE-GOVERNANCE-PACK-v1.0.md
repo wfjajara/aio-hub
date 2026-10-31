@@ -220,3 +220,10 @@ Testes mínimos: tentativa de ultrapassar alçada; despesa sem comprovante; aume
 Em 2026-10-31, o CEO autorizou a atualização documental nos repositórios Dropbox, GitHub e Notion. Este pacote registra as decisões aprovadas nesta etapa e separa aprovação documental de implementação técnica. A sincronização só será considerada verificada para cada artefato após leitura do conteúdo no destino, conferência de versão e registro de evidência.
 
 **Próxima revisão:** após inventário nominal dos agentes e proposta concreta de limites, pesos, metas e periodicidade, submetendo decisões reservadas ao CEO.
+
+
+## Cross-repository references
+
+- Notion canonical record: https://app.notion.com/p/40afd84ad77781ddb05ad0dcf9a99010
+- Dropbox Paper mirror: https://www.dropbox.com/scl/fi/kd2ma4p8o1n2cqlcki5o5/GI-GOV-PACK-001-Pacote-Integrado-de-Governan-a-e-Controle-da-Gest-o-Inteligente-v1.0.paper?rlkey=pns7h6j7ufv86s0o0pp3a00go&dl=0
+- Cross-repository verification is limited to the content and revisions read back on 2026-10-31; this does not certify all other AIO Digital Office artifacts as globally synchronized.
