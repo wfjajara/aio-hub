@@ -265,6 +265,50 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
           (error) => error instanceof CoordinationBlockedError &&
             error.code==="AUTHORITATIVE_EVIDENCE_VERIFIER_NOT_CONFIGURED"
         );
+
+        // Positive path uses a deterministic test verifier only. This does not
+        // represent a live provider integration or production authority.
+        await pool.query(
+          "UPDATE destination_contracts SET approval_state='APPROVED',revoked_at=NULL WHERE contract_id=$1",
+          [contractId]
+        );
+        const verifiedAdapter = new PostgresCoordinationAdapter(pool, {
+          evidenceVerifier: async ({outcome,evidenceReference}) => ({
+            verified:true,authorityId:"isolated-test-authority",
+            reference:evidenceReference,
+            sha256:createHash("sha256").update(`verified:${outcome}:${evidenceReference}`).digest("hex"),
+            providerReference:"isolated-provider-record-001"
+          })
+        });
+        const finalized = await verifiedAdapter.verifyDispatchOutcome({
+          attemptId:gate.attemptId,workerId:"contract-test-worker",
+          outcome:"NO_EFFECT",evidenceReference:"isolated-test-authoritative-readback-001"
+        });
+        assert.equal(finalized.verified,true);
+        assert.equal(finalized.terminalTransitionApplied,true);
+        assert.equal(finalized.retryAllowed,true);
+        const finalizedRows = await pool.query(
+          `SELECT a.state,a.finished_at,a.provider_reference,a.outcome_evidence,
+                  o.state AS outbox_state,o.claim_owner,o.claim_until
+           FROM dispatch_attempts a JOIN outbox o USING(outbox_id)
+           WHERE a.attempt_id=$1`,
+          [gate.attemptId]
+        );
+        assert.equal(finalizedRows.rows[0].state,"NO_EFFECT");
+        assert.ok(finalizedRows.rows[0].finished_at);
+        assert.equal(finalizedRows.rows[0].provider_reference,"isolated-provider-record-001");
+        assert.equal(finalizedRows.rows[0].outbox_state,"PENDING");
+        assert.equal(finalizedRows.rows[0].claim_owner,null);
+        assert.equal(finalizedRows.rows[0].claim_until,null);
+        assert.equal(finalizedRows.rows[0].outcome_evidence.authorityId,"isolated-test-authority");
+        await assert.rejects(
+          () => verifiedAdapter.verifyDispatchOutcome({
+            attemptId:gate.attemptId,workerId:"contract-test-worker",
+            outcome:"NO_EFFECT",evidenceReference:"isolated-test-authoritative-readback-001"
+          }),
+          (error) => error instanceof CoordinationConflictError &&
+            error.code==="DISPATCH_ATTEMPT_NOT_VERIFIABLE"
+        );
       });
 
       await t.test("changed intent under an existing idempotency key is rejected", async () => {
