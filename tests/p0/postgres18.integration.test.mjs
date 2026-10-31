@@ -809,7 +809,10 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
           );
           assert.deepEqual(persisted.rows[0],{
             state:"COMMITTED",outbox_state:"COMMITTED",recovery_state:"RELEASED",
- 
+            reconciler_id:"integrated-reconciler-takeover",generation:"2"
+          });
+        });
+
         await contractTest.test("independent recovery worker resumes persisted UNKNOWN after original worker is gone",async()=>{
           const {accepted}=await makeWorkerItem("process-restart-recovery");
           const claimed=await adapter.claimNext("original-dispatch-worker",60000);
@@ -874,10 +877,6 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
             reconciler_id:"fresh-process-reconciler",generation:"1"
           });
         });
-           reconciler_id:"integrated-reconciler-takeover",generation:"2"
-          });
-        });
-
       });
 
       await t.test("changed intent under an existing idempotency key is rejected", async () => {
