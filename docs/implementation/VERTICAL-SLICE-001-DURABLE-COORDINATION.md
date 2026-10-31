@@ -90,3 +90,10 @@ Added manually triggered workflow `.github/workflows/postgres18-integration.yml`
 - PostgreSQL 18 integration execution: NOT RUN.
 - No hosted runner was started, so no new CI compute usage was initiated by this step.
 - The previously successful 64-test fake-pool/model CI run remains separate evidence and must not be represented as a PostgreSQL integration pass.
+
+
+## Evidence reconciliation — 2026-10-31
+
+This section supersedes earlier statements in this document that the PostgreSQL 18 integration execution was NOT RUN. GitHub Actions run 41185389908 (https://github.com/wfjajara/aio-hub/actions/runs/41185389908) is recorded as successful for the PostgreSQL 18 integration workflow on the runtime baseline commit. The run is evidence for the scenarios actually exercised by that harness: migration/readback, concurrent reservation acquisition, same-key retry convergence, lease-expiry fencing generation, RESTORE_LOCKED, and changed-intent rejection.
+
+This run does NOT prove process-crash recovery, backup restore and independent epoch rotation, destination-side fencing, contract-gated external dispatch, authenticated destination readback, or exactly-once remote effects. The harness workflow currently has workflow_dispatch, pull_request, and branch-scoped push triggers; the earlier description of it as manual-only is stale and corrected here. AUD9-01 and AUD9-02 remain OPEN/P0. No production authorization is implied.
