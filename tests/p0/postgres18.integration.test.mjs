@@ -123,6 +123,62 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
         );
       });
 
+      await t.test("transaction rollback leaves no partial command or reservation", async () => {
+        const request = input({scopeId:`scope-rollback-${randomUUID()}`});
+        const failingPool = {
+          connect: async () => {
+            const client = await pool.connect();
+            return {
+              query: async (sql, params) => {
+                if (typeof sql === "string" && sql.includes("INSERT INTO outbox")) {
+                  throw new Error("SIMULATED_OUTBOX_WRITE_FAILURE");
+                }
+                return client.query(sql, params);
+              },
+              release: () => client.release()
+            };
+          }
+        };
+        const failingAdapter = new PostgresCoordinationAdapter(failingPool);
+        await assert.rejects(() => failingAdapter.acceptAndReserve(request),
+          /SIMULATED_OUTBOX_WRITE_FAILURE/);
+        const counts = await pool.query(
+          `SELECT
+             (SELECT count(*)::int FROM commands WHERE idempotency_key=$1) AS commands,
+             (SELECT count(*)::int FROM reservations WHERE scope_id=$2) AS reservations,
+             (SELECT count(*)::int FROM coordination_scopes WHERE scope_id=$2) AS scopes`,
+          [request.idempotencyKey,request.scopeId]
+        );
+        assert.deepEqual(counts.rows[0],{commands:0,reservations:0,scopes:0});
+      });
+
+      await t.test("restore epoch rotation rejects pre-restore authority", async () => {
+        const beforeRestore = await adapter.acceptAndReserve(input());
+        const restoredEpoch = randomUUID();
+        await pool.query(
+          `UPDATE coordination_control SET operational_state='RESTORE_LOCKED',
+             updated_at=clock_timestamp() WHERE singleton=TRUE`
+        );
+        await assert.rejects(() => adapter.acceptAndReserve(input()),
+          error => error instanceof CoordinationBlockedError && error.code==="AUTHORITY_RESTORE_LOCKED");
+        // Simulate a separately authorized recovery ceremony in this isolated test DB.
+        await pool.query(
+          `UPDATE coordination_control SET authority_epoch=$1,recovery_reference=$2,
+             operational_state='ACTIVE',updated_at=clock_timestamp() WHERE singleton=TRUE`,
+          [restoredEpoch,"isolated-independent-recovery-approval"]
+        );
+        await assert.rejects(
+          () => adapter.assertAuthorityCurrent({
+            scopeId:beforeRestore.scopeId,authorityEpoch:beforeRestore.authorityEpoch,
+            fencingGeneration:beforeRestore.fencingGeneration,ownerId:beforeRestore.ownerId
+          }),
+          error => error instanceof CoordinationBlockedError && error.code==="DISPATCH_AUTHORITY_NOT_CURRENT"
+        );
+        const afterRestore = await adapter.acceptAndReserve(input());
+        assert.equal(afterRestore.authorityEpoch,restoredEpoch);
+        assert.notEqual(afterRestore.authorityEpoch,beforeRestore.authorityEpoch);
+      });
+
       await t.test("restore lock blocks new commands", async () => {
         await pool.query("UPDATE coordination_control SET operational_state='RESTORE_LOCKED' WHERE singleton=TRUE");
         await assert.rejects(() => adapter.acceptAndReserve(input()),
