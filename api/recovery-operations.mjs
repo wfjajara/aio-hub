@@ -24,22 +24,22 @@ export function createRecoveryOperationsHandler({getSnapshot,authenticate,issuer
         typeof issuer!=="string" || !issuer || typeof audience!=="string" || !audience) {
       return unavailable(response);
     }
+    let principal;
+    try { principal=await authenticate(request); }
+    catch { return response.status(401).json({status:"rejected",code:"RECOVERY_MONITOR_AUTH_REQUIRED"}); }
+    if (!principal || principal.verified!==true || principal.issuer!==issuer ||
+        principal.audience!==audience || typeof principal.subject!=="string" ||
+        !principal.subject || !Array.isArray(principal.scopes) ||
+        !principal.scopes.includes("aiohub:recovery-monitor:read")) {
+      return response.status(401).json({status:"rejected",code:"RECOVERY_MONITOR_AUTH_REQUIRED"});
+    }
     try {
-      const principal=await authenticate(request);
-      if (!principal || principal.verified!==true || principal.issuer!==issuer ||
-          principal.audience!==audience || typeof principal.subject!=="string" ||
-          !principal.subject || !Array.isArray(principal.scopes) ||
-          !principal.scopes.includes("aiohub:recovery-monitor:read")) {
-        return response.status(401).json({status:"rejected",code:"RECOVERY_MONITOR_AUTH_REQUIRED"});
-      }
       const snapshot=await getSnapshot({limit:25});
       if (!snapshot || typeof snapshot.authority_epoch!=="string" ||
           !Array.isArray(snapshot.recent_attempts)) return unavailable(response);
       return response.status(200).json({status:"ok",source:"postgresql-read-only",
         generated_at:new Date().toISOString(),snapshot});
-    } catch {
-      return response.status(401).json({status:"rejected",code:"RECOVERY_MONITOR_AUTH_REQUIRED"});
-    }
+    } catch { return unavailable(response); }
   };
 }
 
