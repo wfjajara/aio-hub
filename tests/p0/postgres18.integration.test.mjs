@@ -25,6 +25,8 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
       await pool.query(contractMigration);
       const dispatchAttemptMigration = await readFile(resolve(here, "../../db/migrations/003_durable_dispatch_attempt_ledger.sql"), "utf8");
       await pool.query(dispatchAttemptMigration);
+      const recoveryOwnershipMigration = await readFile(resolve(here, "../../db/migrations/004_durable_recovery_ownership.sql"), "utf8");
+      await pool.query(recoveryOwnershipMigration);
       const epoch = randomUUID();
       await pool.query(
         `INSERT INTO coordination_control(singleton,authority_epoch,operational_state)
@@ -44,11 +46,13 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
       await t.test("migration creates required tables and partial unique index", async () => {
         const tables = await pool.query(
           "SELECT table_name FROM information_schema.tables WHERE table_schema=current_schema() AND table_name = ANY($1::text[])",
-          [["coordination_control","coordination_scopes","reservations","commands","destination_contracts","outbox","execution_events","dispatch_attempts"]]
+          [["coordination_control","coordination_scopes","reservations","commands","destination_contracts","outbox","execution_events","dispatch_attempts","dispatch_recovery_ownership"]]
         );
-        assert.equal(tables.rowCount, 8);
+        assert.equal(tables.rowCount, 9);
         const index = await pool.query("SELECT to_regclass('reservations_one_active_per_scope') AS idx");
         assert.equal(index.rows[0].idx, "reservations_one_active_per_scope");
+        const recoveryIndex = await pool.query("SELECT to_regclass('dispatch_recovery_one_active_per_attempt') AS idx");
+        assert.equal(recoveryIndex.rows[0].idx, "dispatch_recovery_one_active_per_attempt");
       });
 
       await t.test("concurrent distinct commands on one scope admit only one live reservation", async () => {
