@@ -280,7 +280,10 @@ export class PostgresCoordinationAdapter {
                 o.destination_id,o.operation,
                 o.contract_id AS outbox_contract_id,o.contract_version AS outbox_contract_version,
                 o.contract_sha256 AS outbox_contract_sha256,
-                c.command_id,c.contract_id AS command_contract_id,
+                c.command_id,c.scope_id AS command_scope_id,c.owner_id AS command_owner_id,
+                c.reservation_id AS command_reservation_id,
+                c.fencing_generation AS command_fencing_generation,c.authority_epoch AS command_authority_epoch,
+                c.contract_id AS command_contract_id,
                 c.contract_version AS command_contract_version,c.contract_sha256 AS command_contract_sha256,
                 dc.destination_id AS contract_destination_id,dc.operation AS contract_operation,
                 dc.version AS persisted_contract_version,dc.approval_state,dc.contract_document,
@@ -297,6 +300,14 @@ export class PostgresCoordinationAdapter {
       if (!b || b.command_id !== commandId || b.state !== "CLAIMED" ||
           b.claim_owner !== workerId || b.claim_live !== true) {
         throw new CoordinationConflictError("DISPATCH_OUTBOX_CLAIM_NOT_CURRENT");
+      }
+      // Bind caller-supplied authority to the exact command accepted in the
+      // database; a different scope with coincidentally matching owner/token
+      // must never authorize this command's dispatch.
+      if (b.command_scope_id !== scopeId || b.command_owner_id !== ownerId ||
+          Number(b.command_fencing_generation) !== fencingGeneration ||
+          b.command_authority_epoch !== authorityEpoch) {
+        throw new CoordinationConflictError("DISPATCH_COMMAND_AUTHORITY_BINDING_MISMATCH");
       }
       if (b.outbox_contract_id !== contractId || b.command_contract_id !== contractId ||
           b.outbox_contract_version !== contractVersion || b.command_contract_version !== contractVersion ||
@@ -324,13 +335,15 @@ export class PostgresCoordinationAdapter {
         throw new CoordinationBlockedError("DESTINATION_CONTRACT_MANUAL_ONLY");
       }
       const scope = await client.query(
-        `SELECT current_owner_id,fencing_generation,authority_epoch,
+        `SELECT current_owner_id,current_reservation_id,fencing_generation,authority_epoch,
                 (lease_until > clock_timestamp()) AS lease_live
          FROM coordination_scopes WHERE scope_id=$1 FOR UPDATE`,
         [scopeId]
       );
       const row = scope.rows[0];
-      if (!row || row.current_owner_id !== ownerId || row.authority_epoch !== authorityEpoch ||
+      if (!row || row.current_owner_id !== ownerId ||
+          row.current_reservation_id !== b.command_reservation_id ||
+          row.authority_epoch !== authorityEpoch ||
           Number(row.fencing_generation) !== fencingGeneration || row.lease_live !== true) {
         throw new CoordinationConflictError("STALE_FENCING_TOKEN_REJECTED");
       }
