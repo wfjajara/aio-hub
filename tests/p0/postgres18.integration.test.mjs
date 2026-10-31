@@ -6,6 +6,7 @@ import { dirname, resolve } from "node:path";
 import { randomUUID, createHash } from "node:crypto";
 import { PostgresCoordinationAdapter, CoordinationBlockedError, CoordinationConflictError } from "../../src/p0/postgres-coordination-adapter.mjs";
 import { dispatchClaimedOutboxItem } from "../../src/p0/provider-neutral-worker.mjs";
+import { recoverUnknownDispatchAttempt } from "../../src/p0/provider-neutral-recovery-worker.mjs";
 
 const databaseUrl = process.env.P0_DATABASE_URL;
 const here = dirname(fileURLToPath(import.meta.url));
@@ -808,7 +809,72 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
           );
           assert.deepEqual(persisted.rows[0],{
             state:"COMMITTED",outbox_state:"COMMITTED",recovery_state:"RELEASED",
-            reconciler_id:"integrated-reconciler-takeover",generation:"2"
+ 
+        await contractTest.test("independent recovery worker resumes persisted UNKNOWN after original worker is gone",async()=>{
+          const {accepted}=await makeWorkerItem("process-restart-recovery");
+          const claimed=await adapter.claimNext("original-dispatch-worker",60000);
+          assert.ok(claimed);
+          assert.equal(claimed.outbox_id,accepted.outboxId);
+          const gate=await workerCoordination.lockDispatchForContract({
+            scopeId:accepted.scopeId,authorityEpoch:accepted.authorityEpoch,
+            fencingGeneration:accepted.fencingGeneration,ownerId:accepted.ownerId,
+            commandId:accepted.commandId,outboxId:accepted.outboxId,
+            workerId:"original-dispatch-worker",contractId,contractVersion:"1",contractSha256:digest
+          });
+          await workerCoordination.markDispatchAttemptUnknown({
+            attemptId:gate.attemptId,workerId:"original-dispatch-worker",
+            reason:"original-process-terminated-after-ambiguous-dispatch"
+          });
+          const persisted=await workerCoordination.getDispatchAttemptForRecovery({
+            attemptId:gate.attemptId,authorityEpoch:accepted.authorityEpoch
+          });
+          assert.equal(persisted.state,"UNKNOWN");
+          let executeCalls=0,readbackCalls=0;
+          const restartedCoordination=new PostgresCoordinationAdapter(pool,{
+            recoveryAuthorizer:async ({reconcilerId,authorizationRef})=>({
+              authorized:authorizationRef==="isolated-worker-reconciler",
+              authorityId:`restart-authority:${reconcilerId}`
+            }),
+            evidenceVerifier:async ({outcome,evidenceReference,actor})=>({
+              verified:true,authorityId:`restart-authority:${actor.id}`,
+              reference:evidenceReference,
+              sha256:createHash("sha256").update(`verified:${outcome}:${evidenceReference}`).digest("hex")
+            })
+          });
+          const result=await recoverUnknownDispatchAttempt({
+            coordination:restartedCoordination,attemptId:gate.attemptId,
+            authorityEpoch:accepted.authorityEpoch,reconcilerId:"fresh-process-reconciler",
+            authorizationRef:"isolated-worker-reconciler",leaseMs:30000,
+            adapter:fakeProvider({
+              execute:async()=>{executeCalls++;throw new Error("recovery must never execute");},
+              readback:async input=>{
+                readbackCalls++;
+                assert.equal(input.executionReference,null);
+                assert.equal(input.idempotencyKey,claimed.idempotency_key);
+                assert.equal(input.attemptId,gate.attemptId);
+                return {outcome:"COMMITTED",reference:"restart-readback-001"};
+              }
+            })
+          });
+          assert.equal(result.state,"COMMITTED");
+          assert.equal(result.retryAllowed,false);
+          assert.equal(result.recoveryLeaseReleased,true);
+          assert.equal(result.recoveryGeneration,1);
+          assert.equal(executeCalls,0);
+          assert.equal(readbackCalls,1);
+          const finalState=await pool.query(
+            `SELECT a.state,o.state AS outbox_state,ro.state AS recovery_state,
+                    ro.reconciler_id,ro.generation
+             FROM dispatch_attempts a JOIN outbox o USING(outbox_id)
+             JOIN dispatch_recovery_ownership ro USING(attempt_id)
+             WHERE a.attempt_id=$1`,[gate.attemptId]
+          );
+          assert.deepEqual(finalState.rows[0],{
+            state:"COMMITTED",outbox_state:"COMMITTED",recovery_state:"RELEASED",
+            reconciler_id:"fresh-process-reconciler",generation:"1"
+          });
+        });
+           reconciler_id:"integrated-reconciler-takeover",generation:"2"
           });
         });
 
