@@ -89,6 +89,7 @@ test("lost response after commit is reconciled from receipt without duplicate ef
   ready(sim);
   assert.throws(() => sim.executeEffect(effect(), { fault: "COMMIT_THEN_LOSE_RESPONSE" }),
     /OUTCOME_UNKNOWN/);
+  assert.throws(() => sim.executeEffect(effect()), /RETRY_BLOCKED_OUTCOME_UNKNOWN/);
   assert.equal(sim.reconcileUnknown({ resourceId: "resource-A", idempotencyKey: "key-1" })
     .classification, "COMMITTED_RECONCILED");
   assert.equal(sim.executeEffect(effect()).classification, "DUPLICATE_RECONCILED");
@@ -142,4 +143,33 @@ test("simulator explicitly remains local-only and does not masquerade as a provi
   assert.equal(typeof sim.connect, "undefined");
   assert.equal(typeof sim.createTable, "undefined");
   assert.equal(new ConformanceError("X").code, "X");
+});
+
+
+test("canonical payload hashing rejects values outside the strict JSON data model", () => {
+  const cyclic = {};
+  cyclic.self = cyclic;
+  const sparse = [];
+  sparse.length = 1;
+  for (const value of [
+    new Date(), new Map([["x", 1]]), new Set([1]), NaN, Infinity,
+    sparse, 1n, undefined, cyclic
+  ]) {
+    assert.throws(() => digestTestPayload(value),
+      error => error.code === "PAYLOAD_NOT_CANONICAL_JSON");
+  }
+});
+
+test("restore recovery binds all subsequent fence registrations to the approved new epoch", () => {
+  const source = new LocalDestinationConformanceSimulator();
+  ready(source, fence(15, "owner-15", "epoch-5"));
+  const restored = new LocalDestinationConformanceSimulator();
+  restored.restoreSnapshot(source.exportSnapshot());
+  restored.reconcileRestore({
+    independentAuthorityVerified: true, priorOwnersInvalidated: true, authorityEpoch: "epoch-6"
+  });
+  assert.throws(() => restored.registerGeneration(fence(16, "owner-16", "epoch-5")),
+    /RESTORE_AUTHORITY_EPOCH_MISMATCH/);
+  ready(restored, fence(16, "owner-16", "epoch-6"));
+  assert.equal(restored.currentFence("resource-A").authorityEpoch, "epoch-6");
 });
