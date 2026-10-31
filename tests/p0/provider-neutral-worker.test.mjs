@@ -31,7 +31,7 @@ function coordination(overrides = {}) {
     events,
     lockDispatchForContract: async (input) => {
       events.push(["gate", input]);
-      return { authorized: true, attemptId: "attempt-1", destinationId: "dest-1", operation: "write-record" };
+      return { authorized: true, attemptId: "attempt-1", destinationId: "dest-1", operation: "write-record", fencingMode: "NATIVE_FENCING" };
     },
     markDispatchAttemptUnknown: async (input) => { events.push(["unknown", input]); return { state: "UNKNOWN" }; },
     beginDispatchReconciliation: async (input) => { events.push(["reconcile", input]); return { state: "RECONCILING" }; },
