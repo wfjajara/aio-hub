@@ -309,6 +309,49 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
           (error) => error instanceof CoordinationConflictError &&
             error.code==="DISPATCH_ATTEMPT_NOT_VERIFIABLE"
         );
+
+        // Verify the other terminal outcomes with separate durable attempts.
+        for (const terminalOutcome of ["COMMITTED","PARTIAL","CONFLICT"]) {
+          const nextInput = input({scopeId:`scope-outcome-${terminalOutcome}-${randomUUID()}`,
+            contractId,contractVersion:"1",contractSha256:digest});
+          const nextAccepted = await adapter.acceptAndReserve(nextInput);
+          await pool.query(
+            `UPDATE outbox SET state='CLAIMED',claim_owner='outcome-test-worker',
+             claim_until=clock_timestamp()+interval '1 minute' WHERE outbox_id=$1`,
+            [nextAccepted.outboxId]
+          );
+          const nextGate = await adapter.lockDispatchForContract({
+            scopeId:nextInput.scopeId,authorityEpoch:epoch,
+            fencingGeneration:nextAccepted.fencingGeneration,ownerId:nextAccepted.ownerId,
+            commandId:nextAccepted.commandId,outboxId:nextAccepted.outboxId,
+            workerId:"outcome-test-worker",contractId,contractVersion:"1",contractSha256:digest
+          });
+          await adapter.markDispatchAttemptUnknown({
+            attemptId:nextGate.attemptId,workerId:"outcome-test-worker",
+            reason:`simulated-ambiguous-${terminalOutcome.toLowerCase()}`
+          });
+          await adapter.beginDispatchReconciliation({
+            attemptId:nextGate.attemptId,workerId:"outcome-test-worker",
+            reconciliationReference:`isolated-reconcile-${terminalOutcome.toLowerCase()}`
+          });
+          const result = await verifiedAdapter.verifyDispatchOutcome({
+            attemptId:nextGate.attemptId,workerId:"outcome-test-worker",
+            outcome:terminalOutcome,
+            evidenceReference:`isolated-readback-${terminalOutcome.toLowerCase()}-001`
+          });
+          assert.equal(result.terminalTransitionApplied,true);
+          assert.equal(result.retryAllowed,false);
+          const rows = await pool.query(
+            `SELECT a.state,a.finished_at,o.state AS outbox_state,o.claim_owner,o.claim_until
+             FROM dispatch_attempts a JOIN outbox o USING(outbox_id) WHERE a.attempt_id=$1`,
+            [nextGate.attemptId]
+          );
+          assert.equal(rows.rows[0].state,terminalOutcome);
+          assert.ok(rows.rows[0].finished_at);
+          assert.equal(rows.rows[0].outbox_state,terminalOutcome);
+          assert.equal(rows.rows[0].claim_owner,null);
+          assert.equal(rows.rows[0].claim_until,null);
+        }
       });
 
       await t.test("changed intent under an existing idempotency key is rejected", async () => {
