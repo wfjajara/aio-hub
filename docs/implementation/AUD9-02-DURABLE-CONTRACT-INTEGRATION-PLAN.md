@@ -117,3 +117,10 @@ A restored database must remain RESTORE_LOCKED until independent epoch re-establ
 AUD9-02 remains OPEN/P0 until the integration and all required PostgreSQL 18 tests pass, source and destination enforcement are evidenced, and independent review confirms the evidence. AUD9-01 remains OPEN/P0 until crash recovery, restore, independent epoch rotation and stale-worker rejection are proven.
 
 A green CI badge alone does not close either audit. This document records the implementation plan; it is not evidence that the controls have been implemented.
+
+
+## Evidence reconciliation — 2026-10-31
+
+The repository's PostgreSQL 18 integration run 41185389908 (https://github.com/wfjajara/aio-hub/actions/runs/41185389908) is recorded as successful and supports only the database scenarios enumerated in the corresponding integration harness: migration/readback, concurrent reservation acquisition, same-key retry convergence, lease-expiry fencing generation, RESTORE_LOCKED, and changed-intent rejection. It does not establish contract-gated dispatch. The adapter's lockDispatchForAuthority still lacks persisted approved-contract loading/version binding and no external dispatcher or destination-side enforcement has been demonstrated.
+
+The workflow .github/workflows/postgres18-integration.yml is configured with workflow_dispatch, pull_request, and branch-scoped push triggers; any previous statement that it is manual-only is superseded. AUD9-02 remains OPEN/P0. AUD9-01 remains OPEN/P0 for crash/recovery/restore and independent epoch/destination rejection proof. Green CI does not close either audit.
