@@ -64,10 +64,11 @@ test("recovery monitor returns read-only snapshot only after trusted scoped auth
   assert.equal(authRequest.method,"GET");
 });
 
-test("recovery monitor does not leak database errors",async()=>{
+test("recovery monitor does not leak database errors and fails closed with 503",async()=>{
   const res=response();
   await createRecoveryOperationsHandler({...config,authenticate:async()=>validPrincipal,
     getSnapshot:async()=>{throw new Error("secret connection detail");}})({method:"GET"},res);
-  assert.equal(res.statusCode,401);
+  assert.equal(res.statusCode,503);
+  assert.equal(res.body.code,"RECOVERY_MONITOR_NOT_CONNECTED");
   assert.equal(JSON.stringify(res.body).includes("secret"),false);
 });
