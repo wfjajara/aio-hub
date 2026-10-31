@@ -204,7 +204,7 @@ export class LocalDestinationConformanceSimulator {
     this.#receipts = new Map((snapshot?.receipts ?? []).map(item => [
       this.#effectKey(item.resourceId, item.idempotencyKey), clone(item)
     ]));
-    this.#unknown.clear();
+    this.#unknown = new Map((snapshot?.unknown ?? []).map(([key, value]) => [key, clone(value)]));
     this.#dispatchReady.clear();
     this.#recoveryEpoch = null;
     this.#recoveryGateOpen = false;
@@ -213,7 +213,8 @@ export class LocalDestinationConformanceSimulator {
   exportSnapshot() {
     return clone({
       fences: [...this.#fences.values()],
-      receipts: [...this.#receipts.values()]
+      receipts: [...this.#receipts.values()],
+      unknown: [...this.#unknown.entries()]
     });
   }
 
