@@ -455,7 +455,7 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
         assert.equal(finalizedRows.rows[0].outcome_evidence.authorityId,"isolated-test-authority");
         const released = await recoveryAdapter.releaseRecoveryOwnership({
           recoveryId:takeover.recoveryId,attemptId:gate.attemptId,
-          reconcilerId:"reconciler-B",generation:2
+          reconcilerId:"reconciler-B",generation:3
         });
         assert.equal(released.state,"RELEASED");
         const ownershipHistory = await pool.query(
