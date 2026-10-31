@@ -91,6 +91,25 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
         assert.deepEqual(statuses.rows.map(x=>x.status),["EXPIRED","ACTIVE"]);
       });
 
+      await t.test("worker crash recovery reclaims expired outbox lease without duplicating command", async () => {
+        // Isolated CI database: retire pending fixtures so claim ordering is deterministic.
+        await pool.query("UPDATE outbox SET state='DONE',updated_at=clock_timestamp() WHERE state IN ('PENDING','CLAIMED')");
+        const request = input({scopeId:`scope-crash-${randomUUID()}`});
+        const accepted = await adapter.acceptAndReserve(request);
+        const firstClaim = await adapter.claimNext("worker-before-crash", 50);
+        assert.ok(firstClaim);
+        assert.equal(firstClaim.outbox_id, accepted.outboxId);
+        assert.equal(firstClaim.claim_owner, "worker-before-crash");
+        await new Promise(resolve => setTimeout(resolve, 100));
+        const recoveredClaim = await adapter.claimNext("worker-after-restart", 30000);
+        assert.ok(recoveredClaim);
+        assert.equal(recoveredClaim.outbox_id, accepted.outboxId);
+        assert.equal(recoveredClaim.claim_owner, "worker-after-restart");
+        assert.equal(recoveredClaim.state, "CLAIMED");
+        const commands = await pool.query("SELECT count(*)::int AS n FROM commands WHERE command_id=$1",[accepted.commandId]);
+        assert.equal(commands.rows[0].n,1);
+      });
+
       await t.test("legacy authority-only API cannot authorize dispatch", async () => {
         await assert.rejects(
           () => adapter.lockDispatchForAuthority({}),
