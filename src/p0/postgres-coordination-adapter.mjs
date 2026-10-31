@@ -53,7 +53,7 @@ export class PostgresCoordinationAdapter {
       await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [idempotencyKey]);
       const replay = await client.query(
         `SELECT c.command_id,c.tenant_id,c.operation,c.scope_id,c.owner_id,c.reservation_id,
-                c.fencing_generation,c.authority_epoch,c.idempotency_key,c.payload_sha256,
+                c.fencing_generation,c.authority_epoch,c.idempotency_key,c.lease_ms,c.payload_sha256,
                 c.authorization_ref,o.outbox_id,o.destination_id,r.lease_until
          FROM commands c
          JOIN outbox o ON o.command_id=c.command_id
@@ -69,6 +69,7 @@ export class PostgresCoordinationAdapter {
           existing.scope_id === input.scopeId &&
           existing.destination_id === input.destinationId &&
           existing.payload_sha256 === payloadDigest &&
+          Number(existing.lease_ms) === input.leaseMs &&
           existing.authorization_ref === input.authorizationRef;
         if (!sameIntent) throw new CoordinationConflictError("IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_INTENT");
         await client.query("COMMIT");
@@ -138,10 +139,10 @@ export class PostgresCoordinationAdapter {
       );
       await client.query(
         `INSERT INTO commands(command_id,tenant_id,operation,scope_id,owner_id,reservation_id,
-         fencing_generation,authority_epoch,idempotency_key,payload,payload_sha256,authorization_ref)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12)`,
+         fencing_generation,authority_epoch,idempotency_key,lease_ms,payload,payload_sha256,authorization_ref)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13)`,
         [commandId,input.tenantId,input.operation,input.scopeId,input.ownerId,reservationId,
-          generation,control.rows[0].authority_epoch,idempotencyKey,payloadText,payloadDigest,input.authorizationRef]
+          generation,control.rows[0].authority_epoch,idempotencyKey,input.leaseMs,payloadText,payloadDigest,input.authorizationRef]
       );
       await client.query(
         `INSERT INTO outbox(outbox_id,command_id,destination_id,operation,idempotency_key,payload,payload_sha256,state)
