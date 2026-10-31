@@ -431,7 +431,7 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
           attemptId:gate.attemptId,
           recoveryOwnership:{
             recoveryId:takeover.recoveryId,reconcilerId:"reconciler-B",
-            generation:2,authorityEpoch:contractEpoch
+            generation:3,authorityEpoch:contractEpoch
           },
           outcome:"NO_EFFECT",evidenceReference:"isolated-test-authoritative-readback-001"
         });
