@@ -366,31 +366,7 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
           }),
           error => error instanceof CoordinationConflictError &&
             error.code === "RECOVERY_OWNERSHIP_NOT_CURRENT"
-        );
-        await assert.rejects(
-          () => recoveryAdapter.releaseRecoveryOwnership({
-            recoveryId:takeover.recoveryId,attemptId:gate.attemptId,
-            reconcilerId:"reconciler-B",generation:2
-          }),
-          error => error instanceof CoordinationBlockedError &&
-            error.code === "RECOVERY_CANNOT_RELEASE_BEFORE_TERMINAL_OUTCOME"
-        );
-        await pool.query(
-          "UPDATE dispatch_attempts SET state='BLOCKED',finished_at=clock_timestamp() WHERE attempt_id=$1",
-          [gate.attemptId]
-        );
-        const released = await recoveryAdapter.releaseRecoveryOwnership({
-          recoveryId:takeover.recoveryId,attemptId:gate.attemptId,
-          reconcilerId:"reconciler-B",generation:2
-        });
-        assert.equal(released.state,"RELEASED");
-        const ownershipHistory = await pool.query(
-          "SELECT state,generation FROM dispatch_recovery_ownership WHERE attempt_id=$1 ORDER BY generation",
-          [gate.attemptId]
-        );
-        assert.deepEqual(ownershipHistory.rows.map(row=>[row.state,Number(row.generation)]),
-          [["EXPIRED",1],["RELEASED",2]]);
-        await assert.rejects(
+        );        await assert.rejects(
           () => adapter.verifyDispatchOutcome({
             attemptId:gate.attemptId,workerId:"contract-test-worker",
             outcome:"NO_EFFECT",evidenceReference:"untrusted-worker-claim"
@@ -546,6 +522,30 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
         );
         assert.equal(raceState.rows[0].state,"RECONCILING");
         assert.equal(raceState.rows[0].outbox_state,"BLOCKED");
+        await assert.rejects(
+          () => recoveryAdapter.releaseRecoveryOwnership({
+            recoveryId:takeover.recoveryId,attemptId:gate.attemptId,
+            reconcilerId:"reconciler-B",generation:2
+          }),
+          error => error instanceof CoordinationBlockedError &&
+            error.code === "RECOVERY_CANNOT_RELEASE_BEFORE_TERMINAL_OUTCOME"
+        );
+        await pool.query(
+          "UPDATE dispatch_attempts SET state='BLOCKED',finished_at=clock_timestamp() WHERE attempt_id=$1",
+          [gate.attemptId]
+        );
+        const released = await recoveryAdapter.releaseRecoveryOwnership({
+          recoveryId:takeover.recoveryId,attemptId:gate.attemptId,
+          reconcilerId:"reconciler-B",generation:2
+        });
+        assert.equal(released.state,"RELEASED");
+        const ownershipHistory = await pool.query(
+          "SELECT state,generation FROM dispatch_recovery_ownership WHERE attempt_id=$1 ORDER BY generation",
+          [gate.attemptId]
+        );
+        assert.deepEqual(ownershipHistory.rows.map(row=>[row.state,Number(row.generation)]),
+          [["EXPIRED",1],["RELEASED",2]]);
+
       });
 
       await t.test("changed intent under an existing idempotency key is rejected", async () => {
