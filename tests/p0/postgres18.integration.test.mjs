@@ -103,8 +103,16 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
         const contractId = randomUUID();
         const contractDocument = {
           contractId, version:"1", destinationId:"aio-hub-internal-test",
-          operation:"internal.integration-test", fencingEnforcement:"NATIVE_FENCING",
-          owner:"isolated-test-owner", approvalState:"APPROVED"
+          operation:"internal.integration-test", systemOfRecord:"isolated-test-db",
+          readbackAuthorityId:"isolated-test-authority", requestSchemaId:"integration-v1",
+          idempotencyScope:"per-command", commitPoint:"database-commit",
+          commitSemantics:"atomic", atomicityBoundary:"isolated-postgres",
+          fencingEnforcement:"NATIVE_FENCING", consistencyModel:"strong",
+          maxReadbackWindowMs:1000, readbackQueryId:"readback-v1",
+          partialEffectPolicy:"block-and-reconcile", failureSemantics:"unknown-is-not-success",
+          retryPolicy:"retry-only-after-confirmed-no-effect",
+          unknownOutcomePolicy:"BLOCK_AND_RECONCILE", auditRetentionDays:365,
+          correlationIdPolicy:"required", owner:"isolated-test-owner", approvalState:"APPROVED"
         };
         const canonical = (value) => {
           if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
