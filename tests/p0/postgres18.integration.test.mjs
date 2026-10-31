@@ -398,12 +398,17 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
           })
         });
         const finalized = await verifiedAdapter.verifyDispatchOutcome({
-          attemptId:gate.attemptId,workerId:"contract-test-worker",
+          attemptId:gate.attemptId,
+          recoveryOwnership:{
+            recoveryId:takeover.recoveryId,reconcilerId:"reconciler-B",
+            generation:2,authorityEpoch:contractEpoch
+          },
           outcome:"NO_EFFECT",evidenceReference:"isolated-test-authoritative-readback-001"
         });
         assert.equal(finalized.verified,true);
         assert.equal(finalized.terminalTransitionApplied,true);
         assert.equal(finalized.retryAllowed,true);
+        assert.equal(finalized.reconciledBy,"reconciler-B");
         const finalizedRows = await pool.query(
           `SELECT a.state,a.finished_at,a.provider_reference,a.outcome_evidence,
                   o.state AS outbox_state,o.claim_owner,o.claim_until
