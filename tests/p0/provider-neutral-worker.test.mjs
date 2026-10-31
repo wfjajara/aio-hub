@@ -132,3 +132,18 @@ test("failure to persist UNKNOWN never proceeds to readback or retry", async () 
   assert.equal(result.retryAllowed, false);
   assert.equal(readback, false);
 });
+
+test("adapter enforcement must match the persisted destination contract mode", async () => {
+  const db = coordination({
+    lockDispatchForContract: async () => ({
+      authorized: true, attemptId: "attempt-1", destinationId: "dest-1",
+      operation: "write-record", fencingMode: "IDEMPOTENCY_AND_READBACK"
+    })
+  });
+  let executed = false;
+  await assert.rejects(() => dispatchClaimedOutboxItem({
+    coordination: db, claimed, authority, workerId: "worker-1",
+    adapter: adapter({ execute: async () => { executed = true; } })
+  }), /ENFORCEMENT_CONTRACT_MISMATCH/);
+  assert.equal(executed, false);
+});
