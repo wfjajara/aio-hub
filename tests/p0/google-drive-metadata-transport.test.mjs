@@ -39,7 +39,12 @@ test("verifies evidence only after authoritative metadata readback", async () =>
   const transport = createGoogleDriveMetadataTransport(fakeClient({
     readback: async ({ expectedMetadataSha256 }) => {
       readbackCalls++;
-      return { verified: expectedMetadataSha256 === "a".repeat(64), authorityId: "google-drive" };
+      return {
+        verified: expectedMetadataSha256 === "a".repeat(64),
+        authorityId: "google-drive",
+        metadataSha256: "a".repeat(64),
+        file
+      };
     }
   }));
   const valid = await transport.verifyEvidence({
