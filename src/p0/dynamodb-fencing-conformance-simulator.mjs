@@ -30,7 +30,7 @@ function canonicalJson(value, ancestors = new Set()) {
     if (Array.isArray(value)) {
       const ownKeys = Reflect.ownKeys(value);
       if (ownKeys.some(key => typeof key === "symbol" ||
-          (key !== "length" && !/^(0|[1-9][0-9]*)$/.test(key)))) {
+          (key !== "length" && (!/^(0|[1-9][0-9]*)$/.test(key) || Number(key) >= value.length)))) {
         throw new ConformanceError("PAYLOAD_NOT_CANONICAL_JSON");
       }
       const items = [];
