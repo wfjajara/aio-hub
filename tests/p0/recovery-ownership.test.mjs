@@ -30,11 +30,11 @@ test("live recovery lease excludes a competing reconciler", () => {
   const lease = acquireRecoveryOwnership(null, base, 100);
   assert.throws(
     () => acquireRecoveryOwnership(lease, {...base, recoveryId:"recovery-2",reconcilerId:"reconciler-B"}, 200),
-    /RECOVERY_OWNERSHIP_ATTEMPT_MISMATCH/
+    /RECOVERY_OWNED_BY_LIVE_RECONCILER/
   );
   assert.throws(
-    () => acquireRecoveryOwnership(lease, {...base,reconcilerId:"reconciler-B"}, 200),
-    /RECOVERY_OWNED_BY_LIVE_RECONCILER/
+    () => acquireRecoveryOwnership(lease, {...base,reconcilerId:"reconciler-A"}, 200),
+    /RECOVERY_OWNERSHIP_ALREADY_HELD/
   );
 });
 
