@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import { PostgresCoordinationAdapter, CoordinationBlockedError, CoordinationConflictError } from "../../src/p0/postgres-coordination-adapter.mjs";
 
 const databaseUrl = process.env.P0_DATABASE_URL;
@@ -94,6 +94,57 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
         await assert.rejects(() => adapter.acceptAndReserve(input()),
           (error) => error instanceof CoordinationBlockedError && error.code==="AUTHORITY_RESTORE_LOCKED");
         await pool.query("UPDATE coordination_control SET operational_state='ACTIVE' WHERE singleton=TRUE");
+      });
+
+      await t.test("durable approved destination contract is bound and required at dispatch", async () => {
+        const scopeId = `scope-contract-${randomUUID()}`;
+        const contractId = randomUUID();
+        const contractDocument = {
+          contractId, version:"1", destinationId:"aio-hub-internal-test",
+          operation:"internal.integration-test", fencingEnforcement:"NATIVE_FENCING",
+          owner:"isolated-test-owner", approvalState:"APPROVED"
+        };
+        const canonical = (value) => {
+          if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+          if (value && typeof value === "object") return `{${Object.keys(value).sort().map(k=>`${JSON.stringify(k)}:${canonical(value[k])}`).join(",")}}`;
+          return JSON.stringify(value);
+        };
+        const digest = createHash("sha256").update(canonical(contractDocument)).digest("hex");
+        await pool.query(
+          `INSERT INTO destination_contracts(contract_id,destination_id,operation,version,owner_identity,
+           approval_state,fencing_mode,idempotency_scope,readback_authority,consistency_window_ms,
+           unknown_outcome_policy,contract_document,contract_sha256,approval_reference,approved_by,approved_at)
+           VALUES($1,$2,$3,'1','isolated-test-owner','APPROVED','NATIVE_FENCING',
+           'per-command','isolated-test-authority',0,'BLOCK_AND_RECONCILE',$4::jsonb,$5,
+           'CEO-ISOLATED-TEST','test-approver',clock_timestamp())`,
+          [contractId,"aio-hub-internal-test","internal.integration-test",JSON.stringify(contractDocument),digest]
+        );
+        const request = input({scopeId,contractId,contractVersion:"1",contractSha256:digest});
+        const accepted = await adapter.acceptAndReserve(request);
+        await pool.query(
+          `UPDATE outbox SET state='CLAIMED',claim_owner='contract-test-worker',
+           claim_until=clock_timestamp()+interval '1 minute' WHERE outbox_id=$1`,
+          [accepted.outboxId]
+        );
+        const gate = await adapter.lockDispatchForContract({
+          scopeId,authorityEpoch:epoch,fencingGeneration:accepted.fencingGeneration,
+          ownerId:accepted.ownerId,commandId:accepted.commandId,outboxId:accepted.outboxId,
+          workerId:"contract-test-worker",contractId,contractVersion:"1",contractSha256:digest
+        });
+        assert.equal(gate.authorized,true);
+        assert.equal(gate.contractId,contractId);
+        assert.equal(gate.fencingMode,"NATIVE_FENCING");
+
+        await pool.query("UPDATE destination_contracts SET approval_state='REVOKED',revoked_at=clock_timestamp() WHERE contract_id=$1",[contractId]);
+        await assert.rejects(
+          () => adapter.lockDispatchForContract({
+            scopeId,authorityEpoch:epoch,fencingGeneration:accepted.fencingGeneration,
+            ownerId:accepted.ownerId,commandId:accepted.commandId,outboxId:accepted.outboxId,
+            workerId:"contract-test-worker",contractId,contractVersion:"1",contractSha256:digest
+          }),
+          (error) => error instanceof CoordinationBlockedError &&
+            error.code==="DISPATCH_DESTINATION_CONTRACT_NOT_APPROVED_OR_BOUND"
+        );
       });
 
       await t.test("changed intent under an existing idempotency key is rejected", async () => {
