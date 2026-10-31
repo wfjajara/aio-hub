@@ -33,6 +33,12 @@ export class PostgresCoordinationAdapter {
     const missing = required(input, ["scopeId","ownerId","tenantId","operation","destinationId","authorizationRef","idempotencyKey"]);
     if (missing.length) throw new TypeError(`COMMAND_MISSING:${missing.join(",")}`);
     if (!Number.isSafeInteger(input.leaseMs) || input.leaseMs <= 0) throw new TypeError("LEASE_MS_INVALID");
+    const contractFields = [input.contractId, input.contractVersion, input.contractSha256];
+    const hasContractBinding = contractFields.some((value) => value !== undefined && value !== null && value !== "");
+    if (hasContractBinding && (contractFields.some((value) => value === undefined || value === null || value === "") ||
+        !/^[a-f0-9]{64}$/.test(input.contractSha256))) {
+      throw new TypeError("DESTINATION_CONTRACT_BINDING_INVALID");
+    }
     const payloadText = canonicalJson(input.payload ?? {});
     const payloadDigest = sha256(payloadText);
     const commandId = input.commandId ?? randomUUID();
@@ -47,6 +53,21 @@ export class PostgresCoordinationAdapter {
       );
       if (control.rowCount !== 1) throw new CoordinationBlockedError("COORDINATION_CONTROL_NOT_INITIALIZED");
       if (control.rows[0].operational_state !== "ACTIVE") throw new CoordinationBlockedError("AUTHORITY_RESTORE_LOCKED");
+      if (hasContractBinding) {
+        const contract = await client.query(
+          `SELECT destination_id,operation,version,approval_state,contract_document,contract_sha256,fencing_mode
+           FROM destination_contracts WHERE contract_id=$1 FOR SHARE`,
+          [input.contractId]
+        );
+        const row = contract.rows[0];
+        if (!row || row.destination_id !== input.destinationId || row.operation !== input.operation ||
+            row.version !== input.contractVersion || row.approval_state !== "APPROVED" ||
+            !row.contract_document || row.contract_sha256 !== input.contractSha256 ||
+            sha256(canonicalJson(row.contract_document)) !== input.contractSha256 ||
+            row.fencing_mode === "MANUAL_ONLY") {
+          throw new CoordinationBlockedError("DESTINATION_CONTRACT_NOT_APPROVED_OR_BOUND");
+        }
+      }
 
       // Serialize retries using the database transaction lock, including retries
       // that arrive concurrently on different application workers.
@@ -139,15 +160,19 @@ export class PostgresCoordinationAdapter {
       );
       await client.query(
         `INSERT INTO commands(command_id,tenant_id,operation,scope_id,owner_id,reservation_id,
-         fencing_generation,authority_epoch,idempotency_key,lease_ms,payload,payload_sha256,authorization_ref)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13)`,
+         fencing_generation,authority_epoch,idempotency_key,lease_ms,payload,payload_sha256,authorization_ref,
+         contract_id,contract_version,contract_sha256)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13,$14,$15,$16)`,
         [commandId,input.tenantId,input.operation,input.scopeId,input.ownerId,reservationId,
-          generation,control.rows[0].authority_epoch,idempotencyKey,input.leaseMs,payloadText,payloadDigest,input.authorizationRef]
+          generation,control.rows[0].authority_epoch,idempotencyKey,input.leaseMs,payloadText,payloadDigest,
+          input.authorizationRef,input.contractId ?? null,input.contractVersion ?? null,input.contractSha256 ?? null]
       );
       await client.query(
-        `INSERT INTO outbox(outbox_id,command_id,destination_id,operation,idempotency_key,payload,payload_sha256,state)
-         VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,'PENDING')`,
-        [outboxId,commandId,input.destinationId,input.operation,idempotencyKey,payloadText,payloadDigest]
+        `INSERT INTO outbox(outbox_id,command_id,destination_id,operation,idempotency_key,payload,payload_sha256,state,
+         contract_id,contract_version,contract_sha256)
+         VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7,'PENDING',$8,$9,$10)`,
+        [outboxId,commandId,input.destinationId,input.operation,idempotencyKey,payloadText,payloadDigest,
+          input.contractId ?? null,input.contractVersion ?? null,input.contractSha256 ?? null]
       );
       await client.query(
         `INSERT INTO execution_events(event_id,correlation_id,event_type,aggregate_type,aggregate_id,
