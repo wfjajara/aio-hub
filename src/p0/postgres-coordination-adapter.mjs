@@ -491,7 +491,10 @@ export class PostgresCoordinationAdapter {
         throw new CoordinationBlockedError("DISPATCH_OUTCOME_CONTRACT_NOT_CURRENT");
       }
       const outboxState = outcome === "NO_EFFECT" ? "PENDING" : outcome;
-      const retryAt = outcome === "NO_EFFECT" ? "clock_timestamp()" : "NULL";
+      if (outcome === "NO_EFFECT" &&
+          contractRow.contract_document?.retryPolicy !== "retry-only-after-confirmed-no-effect") {
+        throw new CoordinationBlockedError("DESTINATION_CONTRACT_RETRY_POLICY_FORBIDS_AUTOMATIC_RETRY");
+      }
       const updatedAttempt = await client.query(
         `UPDATE dispatch_attempts SET state=$2,finished_at=clock_timestamp(),
            provider_reference=$3,outcome_evidence=$4::jsonb
@@ -506,7 +509,7 @@ export class PostgresCoordinationAdapter {
       }
       const outboxUpdate = await client.query(
         `UPDATE outbox SET state=$2,claim_owner=NULL,claim_until=NULL,
-           next_attempt_at=${retryAt},
+           next_attempt_at=CASE WHEN $2='PENDING' THEN clock_timestamp() ELSE next_attempt_at END,
            last_outcome_evidence=$3::jsonb,updated_at=clock_timestamp()
          WHERE outbox_id=$1 AND state IN ('BLOCKED','RECONCILING','DISPATCHING','CLAIMED')`,
         [attempt.outbox_id,outboxState,JSON.stringify({state:outcome,
