@@ -36,8 +36,10 @@ test("supervisor isolates per-item resolver failures and keeps retry blocked",as
  assert.equal(result.results[1].state,"COMMITTED");assert.deepEqual(result.counts,{discovered:2,committed:1,noEffect:0,unknown:1,skipped:0});
 });
 test("supervisor rejects candidates from another epoch and never attempts them",async()=>{
- let resolves=0;const result=await runRecoverySupervisor({coordination:makeCoord([mkAttempt("foreign")]),
-  authorityEpoch:"epoch-1",reconcilerId:"supervisor-1",authorizationRef:"approved",leaseMs:5000,
+ let resolves=0;
+ const coordination=makeCoord([{...mkAttempt("foreign"),authority_epoch:"epoch-2"}]);
+ const result=await runRecoverySupervisor({coordination,authorityEpoch:"epoch-1",
+  reconcilerId:"supervisor-1",authorizationRef:"approved",leaseMs:5000,
   resolveAdapter:async()=>{resolves++;return fakeAdapter("foreign");}});
  assert.equal(resolves,0);assert.equal(result.results[0].state,"SKIPPED");assert.equal(result.counts.skipped,1);
 });
