@@ -4,9 +4,15 @@ This directory is the documentation home for AIO Hub. Documents must state their
 
 ## Areas
 
+- `architecture/` — architecture and coordination design.
+- `governance/` — organizational and operational governance references, including the approved Gestão Inteligente governance pack.
 - `decisions/` — ADRs and decision status.
 - `operations/` — operational protocols, runbooks, and verification procedures.
 - `audit/` — findings, gaps, evidence references, and remediation tracking.
+
+## Approved governance pack
+
+- [GI-GOV-PACK-001 — Pacote Integrado de Governança e Controle da Gestão Inteligente v1.0](governance/GESTAO-INTELIGENTE-GOVERNANCE-PACK-v1.0.md) — documentary approval recorded on 2026-10-31. Financial thresholds, individual agent assignments, permission enforcement, metrics weights, targets, cadence, implementation and runtime validation remain separate work items until evidenced.
 
 ## Status vocabulary
 
