@@ -275,7 +275,9 @@ export class PostgresCoordinationAdapter {
         throw new CoordinationBlockedError("DISPATCH_AUTHORITY_NOT_CURRENT");
       }
       const binding = await client.query(
-        `SELECT o.state,o.claim_owner,o.claim_until,o.destination_id,o.operation,
+        `SELECT o.state,o.claim_owner,o.claim_until,
+                (o.claim_until > clock_timestamp()) AS claim_live,
+                o.destination_id,o.operation,
                 o.contract_id AS outbox_contract_id,o.contract_version AS outbox_contract_version,
                 o.contract_sha256 AS outbox_contract_sha256,
                 c.command_id,c.contract_id AS command_contract_id,
@@ -293,7 +295,7 @@ export class PostgresCoordinationAdapter {
       );
       const b = binding.rows[0];
       if (!b || b.command_id !== commandId || b.state !== "CLAIMED" ||
-          b.claim_owner !== workerId || !b.claim_until || new Date(b.claim_until) <= new Date()) {
+          b.claim_owner !== workerId || b.claim_live !== true) {
         throw new CoordinationConflictError("DISPATCH_OUTBOX_CLAIM_NOT_CURRENT");
       }
       if (b.outbox_contract_id !== contractId || b.command_contract_id !== contractId ||
