@@ -388,9 +388,9 @@ export class PostgresCoordinationAdapter {
       );
       if (updated.rowCount !== 1) throw new CoordinationConflictError("DISPATCH_ATTEMPT_NOT_CURRENT");
       await client.query(
-        `UPDATE outbox SET state='BLOCKED',last_error=$2,updated_at=clock_timestamp()
+        `UPDATE outbox SET state='BLOCKED',last_outcome_evidence=$2::jsonb,updated_at=clock_timestamp()
          WHERE outbox_id=$1`,
-        [updated.rows[0].outbox_id,reason]
+        [updated.rows[0].outbox_id,JSON.stringify({state:'UNKNOWN',reason})]
       );
       await client.query(
         `INSERT INTO execution_events(event_id,event_type,aggregate_type,aggregate_id,evidence)
