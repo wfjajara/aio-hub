@@ -20,9 +20,13 @@ const canonicalJson = (value) => {
 const required = (obj, keys) => keys.filter((k) => obj?.[k] === undefined || obj[k] === null || obj[k] === "");
 
 export class PostgresCoordinationAdapter {
-  constructor(pool) {
+  constructor(pool, options = {}) {
     if (!pool || typeof pool.connect !== "function") throw new TypeError("A PostgreSQL-compatible pool is required");
+    if (options.evidenceVerifier !== undefined && typeof options.evidenceVerifier !== "function") {
+      throw new TypeError("DISPATCH_EVIDENCE_VERIFIER_MUST_BE_FUNCTION");
+    }
     this.pool = pool;
+    this.evidenceVerifier = options.evidenceVerifier ?? null;
   }
 
   /**
@@ -400,6 +404,59 @@ export class PostgresCoordinationAdapter {
       );
       await client.query("COMMIT");
       return Object.freeze({attemptId,state:"UNKNOWN",retryAllowed:false});
+    } catch (error) {
+      try { await client.query("ROLLBACK"); } catch {}
+      throw error;
+    } finally { client.release(); }
+  }
+
+  /**
+   * Terminal outcomes require an explicitly configured system-of-record
+   * verifier. Worker-supplied booleans or evidence digests are never sufficient.
+   * Until a provider-specific verifier is configured, this method fails closed.
+   */
+  async verifyDispatchOutcome({attemptId,workerId,outcome,evidenceReference}) {
+    const allowed = new Set(["COMMITTED","NO_EFFECT","PARTIAL","CONFLICT"]);
+    if (!attemptId || !workerId || !allowed.has(outcome) ||
+        typeof evidenceReference !== "string" || !evidenceReference.trim()) {
+      throw new TypeError("DISPATCH_OUTCOME_VERIFICATION_INPUT_INVALID");
+    }
+    if (!this.evidenceVerifier) {
+      throw new CoordinationBlockedError("AUTHORITATIVE_EVIDENCE_VERIFIER_NOT_CONFIGURED");
+    }
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const result = await client.query(
+        `SELECT a.attempt_id,a.state,a.worker_id,a.outbox_id,a.destination_id,a.operation,
+                a.idempotency_key,a.payload_sha256,a.contract_id,a.contract_version,
+                a.contract_sha256,a.fencing_generation,a.authority_epoch
+         FROM dispatch_attempts a
+         WHERE a.attempt_id=$1
+         FOR UPDATE`,
+        [attemptId]
+      );
+      const attempt = result.rows[0];
+      if (!attempt || attempt.worker_id !== workerId ||
+          !["UNKNOWN","RECONCILING"].includes(attempt.state)) {
+        throw new CoordinationConflictError("DISPATCH_ATTEMPT_NOT_VERIFIABLE");
+      }
+      const verified = await this.evidenceVerifier(Object.freeze({
+        attempt:Object.freeze({...attempt}),outcome,evidenceReference
+      }));
+      if (!verified || verified.verified !== true ||
+          typeof verified.authorityId !== "string" || !verified.authorityId.trim() ||
+          verified.reference !== evidenceReference ||
+          typeof verified.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(verified.sha256)) {
+        throw new CoordinationBlockedError("AUTHORITATIVE_EVIDENCE_VERIFICATION_FAILED");
+      }
+      // Verification is deliberately non-terminal in this increment: provider
+      // readback and an atomic outcome/outbox transition must be implemented
+      // together before any retry or completion can be released.
+      await client.query("ROLLBACK");
+      return Object.freeze({attemptId,outcome,verified:true,authorityId:verified.authorityId,
+        evidenceReference:verified.reference,evidenceSha256:verified.sha256,
+        terminalTransitionApplied:false,retryAllowed:false});
     } catch (error) {
       try { await client.query("ROLLBACK"); } catch {}
       throw error;
