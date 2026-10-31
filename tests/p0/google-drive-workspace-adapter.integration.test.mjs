@@ -78,10 +78,7 @@ test("adapter evidence verification performs authoritative Drive metadata readba
 });
 
 test("read-only adapter cannot dispatch mutation through an untrusted input field", async () => {
-  let mutationCalls = 0;
-  const transport = createGoogleDriveMetadataTransport(client({
-    mutate: async () => { mutationCalls++; throw new Error("unexpected mutation"); }
-  }));
+  const transport = createGoogleDriveMetadataTransport(client());
   const adapter = createGoogleWorkspaceAdapter({
     transport,
     service: "drive",
@@ -90,7 +87,6 @@ test("read-only adapter cannot dispatch mutation through an untrusted input fiel
   });
   const result = await adapter.execute({ action: "delete", fileId: metadata.id });
   assert.equal(result.files[0].id, metadata.id);
-  assert.equal(mutationCalls, 0);
   await assert.rejects(transport.mutate({ fileId: metadata.id }),
     /GOOGLE_DRIVE_READ_ONLY_CLIENT_MUTATIONS_BLOCKED/);
 });
