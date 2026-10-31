@@ -14,6 +14,7 @@ This directory is the documentation home for AIO Hub. Documents must state their
 
 - [GI-GOV-001 — Modelo de Governança, Responsabilidades e Alçadas v1.0](governance/GI-GOV-001-MODELO-GOVERNANCA-RESPONSABILIDADES-ALCADAS-v1.0.md) — approved documentary model, 2026-10-31; technical implementation and parameterization remain pending.
 - [GI-GOV-PACK-001 — Pacote Integrado de Governança e Controle v1.0](governance/GESTAO-INTELIGENTE-GOVERNANCE-PACK-v1.0.md) — integrated governance and control pack; financial thresholds, named agent assignments, permission enforcement, metrics weights, targets, cadence, implementation and runtime validation remain separate work items until evidenced.
+- [AIO-DO-GOV-INTEGRATION-001 — Integração da Matriz de Autoridade v1.0](governance/AIO-DO-GOV-INTEGRATION-001-INTEGRACAO-MATRIZ-AUTORIDADE-v1.0.md) — documentary integration across org chart, architecture, permissions and approval flow; technical implementation remains NOT IMPLEMENTED / NOT HOMOLOGATED.
 
 ## Status vocabulary
 
