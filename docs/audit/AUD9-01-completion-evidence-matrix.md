@@ -156,3 +156,18 @@ This package is documentary only. It does not establish operational readiness, d
 | Crash recovery, backup restore and independent epoch rotation | OPEN / NOT PROVEN | No destructive recovery evidence in the cited run |
 
 The successful PostgreSQL 18 run is bounded evidence and does not close AUD9-01 or AUD9-02. AUD9-01 remains OPEN/BLOCKER; AUD9-02 remains independently OPEN/P0. No production or external dispatch authorization is implied.
+
+
+## M. Dispatch-gate PostgreSQL 18 evidence — 2026-10-31
+
+| Criterion | Status | Evidence / remaining condition |
+|---|---|---|
+| Persisted contract gate: exact binding, approval, digest and destination/operation | PASS — ISOLATED INTEGRATION TEST | `lockDispatchForContract()` PostgreSQL 18 integration test |
+| Suspended/revoked contract and concurrent revocation | PASS — ISOLATED INTEGRATION TEST | Rejection and serialization tests in the dispatch-gate suite |
+| Expired worker claim and expired authority lease | PASS — POSTGRESQL 18 CI | Run 41187162864; each rejection asserts no dispatch-attempt row |
+| Unknown provider outcome / retry blocked | PASS — ISOLATED TEST VERIFIER | Unknown outcome remains unresolved and blocks retry |
+| P0 and runtime regression | PASS | Runs 41187162822 and 41187162913 |
+| Destination-native fencing and authenticated provider readback | OPEN | Live destination integration not demonstrated |
+| Crash recovery and independent restore/epoch rotation | OPEN | Full external recovery protocol not demonstrated |
+
+These results prove only the named isolated test scenarios. AUD9-01 and AUD9-02 remain OPEN/P0; no production dispatch or external effect is authorized.
