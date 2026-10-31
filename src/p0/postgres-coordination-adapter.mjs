@@ -91,7 +91,10 @@ export class PostgresCoordinationAdapter {
           existing.destination_id === input.destinationId &&
           existing.payload_sha256 === payloadDigest &&
           Number(existing.lease_ms) === input.leaseMs &&
-          existing.authorization_ref === input.authorizationRef;
+          existing.authorization_ref === input.authorizationRef &&
+          existing.contract_id === (input.contractId ?? null) &&
+          existing.contract_version === (input.contractVersion ?? null) &&
+          existing.contract_sha256 === (input.contractSha256 ?? null);
         if (!sameIntent) throw new CoordinationConflictError("IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_INTENT");
         await client.query("COMMIT");
         return Object.freeze({
