@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS commands (
   fencing_generation BIGINT NOT NULL,
   authority_epoch UUID NOT NULL,
   idempotency_key TEXT NOT NULL UNIQUE,
+  lease_ms BIGINT NOT NULL CHECK (lease_ms > 0),
   payload JSONB NOT NULL,
   payload_sha256 TEXT NOT NULL CHECK (payload_sha256 ~ '^[a-f0-9]{64}$'),
   authorization_ref TEXT NOT NULL,
