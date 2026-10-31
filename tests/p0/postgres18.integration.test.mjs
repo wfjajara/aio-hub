@@ -131,9 +131,11 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
         await pool.query(
           `INSERT INTO destination_contracts(contract_id,destination_id,operation,version,owner_identity,
            approval_state,fencing_mode,idempotency_scope,readback_authority,consistency_window_ms,
-           unknown_outcome_policy,contract_document,contract_sha256,approval_reference,approved_by,approved_at)
+           unknown_outcome_policy,contract_document_ref,contract_document,contract_sha256,
+           approval_reference,approved_by,approved_at)
            VALUES($1,$2,$3,'1','isolated-test-owner','APPROVED','NATIVE_FENCING',
-           'per-command','isolated-test-authority',0,'BLOCK_AND_RECONCILE',$4::jsonb,$5,
+           'per-command','isolated-test-authority',0,'BLOCK_AND_RECONCILE',
+           'isolated-test-contract://contract-v1',$4::jsonb,$5,
            'CEO-ISOLATED-TEST','test-approver',clock_timestamp())`,
           [contractId,"aio-hub-internal-test","internal.integration-test",JSON.stringify(contractDocument),digest]
         );
