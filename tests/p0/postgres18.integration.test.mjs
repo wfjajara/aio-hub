@@ -92,10 +92,13 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
       });
 
       await t.test("worker crash recovery reclaims expired outbox lease without duplicating command", async () => {
-        // Isolated CI database: retire pending fixtures so claim ordering is deterministic.
-        await pool.query("UPDATE outbox SET state='DONE',updated_at=clock_timestamp() WHERE state IN ('PENDING','CLAIMED')");
+        // Isolated CI database: defer other dispatchable rows without inventing an outbox state.
         const request = input({scopeId:`scope-crash-${randomUUID()}`});
         const accepted = await adapter.acceptAndReserve(request);
+        await pool.query(
+          "UPDATE outbox SET next_attempt_at=clock_timestamp()+interval '1 hour' WHERE outbox_id<>$1 AND state IN ('PENDING','CLAIMED')",
+          [accepted.outboxId]
+        );
         const firstClaim = await adapter.claimNext("worker-before-crash", 50);
         assert.ok(firstClaim);
         assert.equal(firstClaim.outbox_id, accepted.outboxId);
