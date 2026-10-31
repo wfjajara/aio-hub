@@ -65,7 +65,7 @@ The first adapter review findings were addressed in the branch:
 
 - Source and test files were read back from the feature branch after writes.
 - GitHub Actions workflow file was created and commit recorded.
-- No workflow run was returned for the workflow commit at the time of verification.
-- The test suite has not yet been demonstrated passing in GitHub Actions or against a real PostgreSQL 18 instance.
+- GitHub Actions run [41177994416](https://github.com/wfjajara/aio-hub/actions/runs/41177994416) completed successfully on the PR merge ref, executing `npm run test:p0`: 64 passed, 0 failed, 0 skipped.
+- The suite includes model/reference and fake-pool contract tests; this successful CI run is not a PostgreSQL 18 integration test and does not establish real database concurrency or recovery behavior.
 - Concurrency, transaction rollback under database faults, process crash recovery, epoch restore/rotation, and destination-side fencing/readback remain unproven.
 - AUD9-01 remains OPEN/P0. No merge, production deployment, or pilot authorization is implied by this remediation pass.
