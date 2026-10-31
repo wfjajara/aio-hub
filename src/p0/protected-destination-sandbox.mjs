@@ -1,8 +1,8 @@
 /**
  * In-memory protected destination sandbox.
  *
- * This module demonstrates atomic effect-boundary checks in one process.
- * It is NOT durable, distributed, or a production destination.
+ * Demonstrates effect-boundary checks in one process only.
+ * NOT durable, distributed, or a production destination.
  */
 import { createHash } from "node:crypto";
 import { ConflictError } from "./reference-model.mjs";
@@ -19,6 +19,14 @@ function canonicalJson(value) {
   return `{${entries.join(",")}}`;
 }
 
+function deepFreeze(value) {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) {
+    for (const child of Object.values(value)) deepFreeze(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+
 export function digestDestinationPayload(payload) {
   return createHash("sha256").update(canonicalJson(payload)).digest("hex");
 }
@@ -28,38 +36,32 @@ export class InMemoryProtectedDestination {
   #effects = new Map();
 
   acceptFence(resourceId, fencingToken) {
-    if (typeof resourceId !== "string" || !resourceId.trim()) {
-      throw new TypeError("RESOURCE_ID_REQUIRED");
-    }
-    if (!Number.isSafeInteger(fencingToken) || fencingToken <= 0) {
-      throw new TypeError("INVALID_FENCING_TOKEN");
-    }
+    if (typeof resourceId !== "string" || !resourceId.trim()) throw new TypeError("RESOURCE_ID_REQUIRED");
+    if (!Number.isSafeInteger(fencingToken) || fencingToken <= 0) throw new TypeError("INVALID_FENCING_TOKEN");
     const current = this.#fences.get(resourceId) ?? 0;
-    if (fencingToken < current) {
-      throw new ConflictError("FENCING_TOKEN_REGRESSION");
-    }
+    if (fencingToken < current) throw new ConflictError("FENCING_TOKEN_REGRESSION");
     this.#fences.set(resourceId, fencingToken);
     return fencingToken;
   }
 
   applyEffect({ resourceId, fencingToken, idempotencyKey, payloadDigest, operation, payload }) {
-    for (const [key, value] of Object.entries({
-      resourceId, idempotencyKey, payloadDigest, operation
-    })) {
-      if (typeof value !== "string" || !value.trim()) {
-        throw new TypeError(`EFFECT_ENVELOPE_MISSING:${key}`);
-      }
+    for (const [key, value] of Object.entries({ resourceId, idempotencyKey, payloadDigest, operation })) {
+      if (typeof value !== "string" || !value.trim()) throw new TypeError(`EFFECT_ENVELOPE_MISSING:${key}`);
     }
-    if (!Number.isSafeInteger(fencingToken) || fencingToken <= 0) {
-      throw new TypeError("INVALID_FENCING_TOKEN");
+    if (!Number.isSafeInteger(fencingToken) || fencingToken <= 0) throw new TypeError("INVALID_FENCING_TOKEN");
+
+    // Snapshot before hashing/storing so caller mutation cannot alter readback.
+    let payloadSnapshot;
+    try {
+      payloadSnapshot = structuredClone(payload);
+    } catch {
+      throw new TypeError("PAYLOAD_NOT_CLONEABLE_JSON");
     }
-    const actualDigest = digestDestinationPayload(payload);
+    const actualDigest = digestDestinationPayload(payloadSnapshot);
     if (!/^[a-f0-9]{64}$/i.test(payloadDigest) || payloadDigest !== actualDigest) {
       throw new ConflictError("DESTINATION_PAYLOAD_DIGEST_MISMATCH");
     }
 
-    // The fence comparison and effect write occur synchronously in this
-    // single-process model. A real adapter must make them one atomic commit.
     const currentFence = this.#fences.get(resourceId);
     if (currentFence === undefined || fencingToken !== currentFence) {
       throw new ConflictError("STALE_FENCING_TOKEN_REJECTED_AT_EFFECT_BOUNDARY");
@@ -67,9 +69,7 @@ export class InMemoryProtectedDestination {
 
     const existing = this.#effects.get(idempotencyKey);
     if (existing) {
-      if (existing.resourceId !== resourceId ||
-          existing.payloadDigest !== payloadDigest ||
-          existing.operation !== operation) {
+      if (existing.resourceId !== resourceId || existing.payloadDigest !== payloadDigest || existing.operation !== operation) {
         throw new ConflictError("IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_EFFECT");
       }
       return Object.freeze({ ...existing, duplicate: true });
@@ -77,7 +77,7 @@ export class InMemoryProtectedDestination {
 
     const effect = Object.freeze({
       resourceId, fencingToken, idempotencyKey, payloadDigest,
-      operation, payload, committed: true, duplicate: false
+      operation, payload: deepFreeze(payloadSnapshot), committed: true, duplicate: false
     });
     this.#effects.set(idempotencyKey, effect);
     return effect;
