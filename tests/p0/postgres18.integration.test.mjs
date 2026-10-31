@@ -231,6 +231,34 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
            claim_until=clock_timestamp()+interval '1 minute' WHERE outbox_id=$1`,
           [accepted.outboxId]
         );
+        const gateInput = {
+          scopeId,authorityEpoch:contractEpoch,fencingGeneration:accepted.fencingGeneration,
+          ownerId:accepted.ownerId,commandId:accepted.commandId,outboxId:accepted.outboxId,
+          workerId:"contract-test-worker",contractId,contractVersion:"1",contractSha256:digest
+        };
+        // Negative dispatch-gate cases: stale version and tampered digest must
+        // fail before any dispatch attempt is created.
+        await assert.rejects(
+          () => adapter.lockDispatchForContract({...gateInput,contractVersion:"0"}),
+          error => error instanceof CoordinationBlockedError &&
+            error.code==="DISPATCH_DESTINATION_CONTRACT_NOT_APPROVED_OR_BOUND"
+        );
+        await assert.rejects(
+          () => adapter.lockDispatchForContract({...gateInput,contractSha256:"0".repeat(64)}),
+          error => error instanceof CoordinationBlockedError &&
+            error.code==="DISPATCH_DESTINATION_CONTRACT_NOT_APPROVED_OR_BOUND"
+        );
+        await pool.query(
+          "UPDATE destination_contracts SET approval_state='SUSPENDED' WHERE contract_id=$1",[contractId]
+        );
+        await assert.rejects(
+          () => adapter.lockDispatchForContract(gateInput),
+          error => error instanceof CoordinationBlockedError &&
+            error.code==="DISPATCH_DESTINATION_CONTRACT_NOT_APPROVED_OR_BOUND"
+        );
+        await pool.query(
+          "UPDATE destination_contracts SET approval_state='APPROVED' WHERE contract_id=$1",[contractId]
+        );
         const gate = await adapter.lockDispatchForContract({
           scopeId,authorityEpoch:contractEpoch,fencingGeneration:accepted.fencingGeneration,
           ownerId:accepted.ownerId,commandId:accepted.commandId,outboxId:accepted.outboxId,
