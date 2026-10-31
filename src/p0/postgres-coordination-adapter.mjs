@@ -324,9 +324,111 @@ export class PostgresCoordinationAdapter {
           Number(row.fencing_generation) !== fencingGeneration || row.lease_live !== true) {
         throw new CoordinationConflictError("STALE_FENCING_TOKEN_REJECTED");
       }
+      // Persist the external-effect intent in the SAME transaction as the
+      // final contract/authority gate. A caller may contact the provider only
+      // after this transaction commits and receives this attemptId.
+      const unresolved = await client.query(
+        `SELECT attempt_id,state FROM dispatch_attempts
+         WHERE outbox_id=$1 AND state IN ('INTENT','UNKNOWN','RECONCILING')
+         FOR UPDATE`,
+        [outboxId]
+      );
+      if (unresolved.rowCount) {
+        throw new CoordinationBlockedError("DISPATCH_ATTEMPT_REQUIRES_RECONCILIATION");
+      }
+      const sequence = await client.query(
+        "SELECT COALESCE(MAX(attempt_number),0)::int+1 AS next_attempt FROM dispatch_attempts WHERE outbox_id=$1",
+        [outboxId]
+      );
+      const attemptId = randomUUID();
+      await client.query(
+        `INSERT INTO dispatch_attempts(
+          attempt_id,outbox_id,attempt_number,worker_id,destination_id,operation,
+          idempotency_key,payload_sha256,contract_id,contract_version,contract_sha256,
+          fencing_generation,authority_epoch,state)
+         SELECT $1,o.outbox_id,$2,$3,o.destination_id,o.operation,o.idempotency_key,
+                o.payload_sha256,$4,$5,$6,$7,$8,'INTENT'
+         FROM outbox o WHERE o.outbox_id=$9`,
+        [attemptId,sequence.rows[0].next_attempt,workerId,b.outbox_contract_id,
+          contractVersion,contractSha256,fencingGeneration,authorityEpoch,outboxId]
+      );
+      await client.query(
+        `INSERT INTO execution_events(event_id,correlation_id,event_type,aggregate_type,aggregate_id,
+          authority_epoch,fencing_generation,evidence)
+         VALUES($1,$2,'DISPATCH_ATTEMPT_INTENT_RECORDED','dispatch_attempt',$3,$4,$5,$6::jsonb)`,
+        [randomUUID(),commandId,attemptId,authorityEpoch,fencingGeneration,
+          JSON.stringify({outboxId,workerId,contractId,contractVersion,contractSha256})]
+      );
       await client.query("COMMIT");
-      return Object.freeze({authorized:true,contractId,contractVersion,contractSha256,
-        destinationId:b.destination_id,operation:b.operation,fencingMode:b.fencing_mode});
+      return Object.freeze({authorized:true,attemptId,attemptNumber:sequence.rows[0].next_attempt,
+        contractId,contractVersion,contractSha256,destinationId:b.destination_id,
+        operation:b.operation,fencingMode:b.fencing_mode});
+    } catch (error) {
+      try { await client.query("ROLLBACK"); } catch {}
+      throw error;
+    } finally { client.release(); }
+  }
+
+  /**
+   * Record a lost/ambiguous provider response. This never asserts success
+   * and keeps the outbox blocked pending an authoritative reconciliation.
+   */
+  async markDispatchAttemptUnknown({attemptId,workerId,reason}) {
+    if (!attemptId || !workerId || typeof reason !== "string" || !reason.trim()) {
+      throw new TypeError("DISPATCH_ATTEMPT_UNKNOWN_INPUT_INVALID");
+    }
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const updated = await client.query(
+        `UPDATE dispatch_attempts SET state='UNKNOWN'
+         WHERE attempt_id=$1 AND worker_id=$2 AND state='INTENT'
+         RETURNING outbox_id,attempt_number`,
+        [attemptId,workerId]
+      );
+      if (updated.rowCount !== 1) throw new CoordinationConflictError("DISPATCH_ATTEMPT_NOT_CURRENT");
+      await client.query(
+        `UPDATE outbox SET state='BLOCKED',last_error=$2,updated_at=clock_timestamp()
+         WHERE outbox_id=$1`,
+        [updated.rows[0].outbox_id,reason]
+      );
+      await client.query(
+        `INSERT INTO execution_events(event_id,event_type,aggregate_type,aggregate_id,evidence)
+         VALUES($1,'DISPATCH_ATTEMPT_OUTCOME_UNKNOWN','dispatch_attempt',$2,$3::jsonb)`,
+        [randomUUID(),attemptId,JSON.stringify({outboxId:updated.rows[0].outbox_id,
+          attemptNumber:updated.rows[0].attempt_number,reason})]
+      );
+      await client.query("COMMIT");
+      return Object.freeze({attemptId,state:"UNKNOWN",retryAllowed:false});
+    } catch (error) {
+      try { await client.query("ROLLBACK"); } catch {}
+      throw error;
+    } finally { client.release(); }
+  }
+
+  async beginDispatchReconciliation({attemptId,workerId,reconciliationReference}) {
+    if (!attemptId || !workerId || typeof reconciliationReference !== "string" ||
+        !reconciliationReference.trim()) {
+      throw new TypeError("DISPATCH_RECONCILIATION_INPUT_INVALID");
+    }
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const updated = await client.query(
+        `UPDATE dispatch_attempts SET state='RECONCILING'
+         WHERE attempt_id=$1 AND worker_id=$2 AND state IN ('INTENT','UNKNOWN')
+         RETURNING outbox_id,attempt_number`,
+        [attemptId,workerId]
+      );
+      if (updated.rowCount !== 1) throw new CoordinationConflictError("DISPATCH_ATTEMPT_NOT_RECONCILABLE");
+      await client.query(
+        `INSERT INTO execution_events(event_id,event_type,aggregate_type,aggregate_id,evidence)
+         VALUES($1,'DISPATCH_RECONCILIATION_STARTED','dispatch_attempt',$2,$3::jsonb)`,
+        [randomUUID(),attemptId,JSON.stringify({outboxId:updated.rows[0].outbox_id,
+          attemptNumber:updated.rows[0].attempt_number,reconciliationReference})]
+      );
+      await client.query("COMMIT");
+      return Object.freeze({attemptId,state:"RECONCILING",retryAllowed:false});
     } catch (error) {
       try { await client.query("ROLLBACK"); } catch {}
       throw error;
