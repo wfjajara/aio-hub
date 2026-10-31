@@ -127,3 +127,12 @@ Before AUD9-02 can close:
 - No paid provisioning, production activation, external effect, or credential use is authorized.
 - AUD9-01 remains OPEN / P0.
 - AUD9-02 remains OPEN / P0.
+
+
+## Evidence reconciliation — 2026-10-31 (branch implementation status)
+
+The earlier statement that no durable database adapter exists is superseded for the current AIO Hub branch only: PostgreSQL migrations and a durable coordination adapter are present, and the contract-gated dispatch path has bounded PostgreSQL 18 integration coverage. At commit `c4ed59334ca46270193a833654ac5316289d09c3`, P0 Contract Tests, Runtime Tests and PostgreSQL 18 Integration all report SUCCESS.
+
+The provider-neutral port and protected-destination sandbox remain conformance abstractions. The sandbox is process-local; the provider port itself does not supply network I/O, credentials, authenticated readback or destination-native atomic fencing. Google Drive transport currently exposes metadata READ-ONLY behavior and blocks mutation. Therefore AC-04/05/12/13 and the related remote destination proof obligations are not satisfied by these components.
+
+AUD9-01 and AUD9-02 remain OPEN/P0. This conformance contract remains a specification and evidence checklist, not production approval. No provider, region, paid infrastructure, live external effect, merge or deployment is authorized.

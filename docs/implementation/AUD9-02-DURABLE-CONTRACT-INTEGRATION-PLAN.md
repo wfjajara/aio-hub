@@ -141,3 +141,19 @@ The in-memory protected destination sandbox now recomputes the canonical SHA-256
 Commit `afe16a9056a50530cf1b56a4f2779a2089da0c3e` passed P0 Contract Tests run 41187665031, Runtime Tests run 41187665083, and PostgreSQL 18 Integration run 41187665023 (all SUCCESS). These runs validate the repository test suites only; the new payload-snapshot behavior remains an in-memory conformance model.
 
 No real provider transport, durable destination, destination-native fencing, authenticated remote readback, crash recovery, restore/epoch rotation, or exactly-once external effect is established. AUD9-01 and AUD9-02 remain OPEN/P0; no production dispatch, merge, or deployment is authorized.
+
+
+## Evidence reconciliation — 2026-10-31 (latest verified branch snapshot)
+
+This addendum supersedes the earlier sections above that described the dispatch gate as absent. Those sections remain in the file as historical baseline statements; the current branch has advanced since that baseline.
+
+- `lockDispatchForContract()` now loads and locks the persisted outbox/command/contract binding and checks exact contract identity, version, digest, approval state, destination and operation inside the PostgreSQL transaction. It also validates worker claim ownership/expiry and current authority lease before persisting a dispatch attempt and execution event.
+- The worker claim expiry decision now uses PostgreSQL `clock_timestamp()` via the `claim_live` projection, rather than the application process clock.
+- PostgreSQL 18 integration coverage includes binding/version/digest checks, suspended/revoked contract rejection, concurrent revocation serialization, expired claim and expired authority lease rejection (with no dispatch-attempt row), durable dispatch-intent persistence, and blocking retry for unresolved UNKNOWN outcomes.
+- The provider-neutral adapter port defines enforcement modes and fails closed for MANUAL_ONLY, mismatched or unapproved contracts. This is a capability contract/test model, not a connected provider implementation.
+- The protected destination sandbox verifies payload digest and snapshot immutability only in process memory. It is not a durable or remote destination.
+- At commit `c4ed59334ca46270193a833654ac5316289d09c3`, GitHub Actions reports P0 Contract Tests SUCCESS, Runtime Tests SUCCESS and PostgreSQL 18 Integration SUCCESS.
+
+**Still OPEN/P0:** real destination-native fencing or a concrete approved idempotency-plus-authoritative-readback implementation; authenticated provider evidence/readback; destination-specific operation contracts and owner approval; crash/restart reconciliation; backup restore with independent epoch rotation and rejection of old fencing tokens at the protected destination; independent security/operations review. The current Google Drive component is metadata READ-ONLY and does not implement a remote mutation destination or prove external effect fencing.
+
+No green test result is evidence of production authorization. No live external destination, production credential, provider provisioning, migration on production, merge or deployment is authorized by this update.

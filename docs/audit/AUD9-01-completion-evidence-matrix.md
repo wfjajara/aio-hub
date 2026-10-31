@@ -183,3 +183,21 @@ These results prove only the named isolated test scenarios. AUD9-01 and AUD9-02 
 | Destination-native atomic fencing / authenticated provider readback | OPEN | Sandbox is process-local and not a real destination adapter |
 
 This is bounded conformance-model evidence only. It does not establish durable or distributed storage, a remote effect boundary, destination-native fencing, authenticated readback, crash recovery or exactly-once effects. AUD9-01 and AUD9-02 remain OPEN/P0.
+
+
+## O. Evidence reconciliation — 2026-10-31 (latest verified branch snapshot)
+
+This addendum supersedes only earlier status statements that conflict with the bounded implementation and CI evidence below. Historical entries remain preserved as historical snapshots.
+
+| Control | Latest verified state | Boundary / remaining proof |
+|---|---|---|
+| PostgreSQL durable coordination reference | IMPLEMENTED IN BRANCH | Migrations and adapter code exist; no production database/provider is provisioned or selected. |
+| Contract-bound dispatch authorization | IMPLEMENTED + ISOLATED POSTGRESQL 18 TESTED | Exact persisted contract binding, approval, version/digest, destination/operation, worker claim and authority lease checks are exercised in the integration harness. |
+| Dispatch claim clock | CORRECTED | Claim validity is projected using PostgreSQL `clock_timestamp()`; application-host clock is not used for this authorization check. |
+| Protected payload integrity | IMPLEMENTED IN IN-MEMORY SANDBOX + TESTED | Canonical SHA-256 is recomputed from a cloned snapshot; caller/readback mutation is prevented in the sandbox only. |
+| CI at commit `c4ed59334ca46270193a833654ac5316289d09c3` | PASS | P0 Contract Tests, Runtime Tests and PostgreSQL 18 Integration all report SUCCESS in GitHub Actions. |
+| Destination-native fencing / authenticated provider readback | OPEN / NOT PROVEN | No real destination adapter with atomic fence enforcement and authenticated authoritative readback is evidenced. |
+| Crash recovery / backup restore / independent epoch rotation | OPEN / NOT PROVEN | Recovery-ownership rules are currently a pure model; no destructive durable recovery test proves process-crash and restored-database safety. |
+| Reviews, infrastructure selection and ratification | OPEN | OPS, Security/Risk and Orchestrator attributable reviews; provider/region/engine selection and CEO ratification remain outstanding. |
+
+The successful CI snapshot proves only the checked-in test suites, not a deployed PostgreSQL service, cloud hosting, live provider integration, remote exactly-once effects or production readiness. AUD9-01 remains OPEN/P0. AUD9-02 remains an independent OPEN/P0 blocker. No merge, deployment, provisioning or external dispatch is authorized.
