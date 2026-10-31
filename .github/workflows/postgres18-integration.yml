@@ -9,6 +9,9 @@ on:
       - "src/p0/**"
       - "tests/p0/**"
       - "package.json"
+      - "compose.yaml"
+      - ".env.example"
+      - "docs/operations/LOCAL-POSTGRESQL18-DEVELOPMENT.md"
   push:
     branches:
       - feat/aio-hub-durable-vertical-slice-001
