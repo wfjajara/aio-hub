@@ -74,3 +74,23 @@ test("creates evidence bound to the exact metadata snapshot and reference", () =
   assert.equal(evidence.evidenceReference, "drive://file/drive-file-1");
   assert.match(evidence.metadataSha256, /^[a-f0-9]{64}$/);
 });
+
+test("rejects a readback that claims success but returns wrong authority, file identity, or digest", async () => {
+  const cases = [
+    { authorityId: "untrusted", file: { id: file.id }, metadataSha256: "a".repeat(64) },
+    { authorityId: "google-drive", file: { id: "other-file" }, metadataSha256: "a".repeat(64) },
+    { authorityId: "google-drive", file: { id: file.id }, metadataSha256: "b".repeat(64) }
+  ];
+  for (const spoofed of cases) {
+    const transport = createGoogleDriveMetadataTransport(fakeClient({
+      readback: async () => ({ verified: true, ...spoofed })
+    }));
+    const result = await transport.verifyEvidence({
+      expectedAuthorityId: "google-drive",
+      evidence: { authorityId: "google-drive", evidenceReference: "drive://file/drive-file-1",
+        fileId: file.id, metadataSha256: "a".repeat(64) }
+    });
+    assert.equal(result.verified, false);
+    assert.equal(result.reason, "GOOGLE_DRIVE_METADATA_READBACK_MISMATCH");
+  }
+});
