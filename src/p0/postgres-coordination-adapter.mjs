@@ -41,6 +41,45 @@ export class PostgresCoordinationAdapter {
       if (control.rowCount !== 1) throw new CoordinationBlockedError("COORDINATION_CONTROL_NOT_INITIALIZED");
       if (control.rows[0].operational_state !== "ACTIVE") throw new CoordinationBlockedError("AUTHORITY_RESTORE_LOCKED");
 
+      // Serialize retries using the database transaction lock, including retries
+      // that arrive concurrently on different application workers.
+      await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [idempotencyKey]);
+      const replay = await client.query(
+        `SELECT c.command_id,c.tenant_id,c.operation,c.scope_id,c.owner_id,c.reservation_id,
+                c.fencing_generation,c.authority_epoch,c.idempotency_key,c.payload_sha256,
+                c.authorization_ref,o.outbox_id,o.destination_id,r.lease_until
+         FROM commands c
+         JOIN outbox o ON o.command_id=c.command_id
+         JOIN reservations r ON r.reservation_id=c.reservation_id
+         WHERE c.idempotency_key=$1`,
+        [idempotencyKey]
+      );
+      if (replay.rowCount === 1) {
+        const existing = replay.rows[0];
+        const sameIntent =
+          existing.tenant_id === input.tenantId &&
+          existing.operation === input.operation &&
+          existing.scope_id === input.scopeId &&
+          existing.destination_id === input.destinationId &&
+          existing.payload_sha256 === payloadDigest &&
+          existing.authorization_ref === input.authorizationRef;
+        if (!sameIntent) throw new CoordinationConflictError("IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_INTENT");
+        await client.query("COMMIT");
+        return Object.freeze({
+          commandId: existing.command_id,
+          reservationId: existing.reservation_id,
+          outboxId: existing.outbox_id,
+          idempotencyKey: existing.idempotency_key,
+          scopeId: existing.scope_id,
+          ownerId: existing.owner_id,
+          fencingGeneration: Number(existing.fencing_generation),
+          authorityEpoch: existing.authority_epoch,
+          payloadDigest: existing.payload_sha256,
+          leaseUntil: existing.lease_until,
+          replayed: true
+        });
+      }
+
       await client.query(
         "INSERT INTO coordination_scopes(scope_id, authority_epoch) VALUES ($1,$2) ON CONFLICT (scope_id) DO NOTHING",
         [input.scopeId, control.rows[0].authority_epoch]
@@ -54,7 +93,19 @@ export class PostgresCoordinationAdapter {
       if (scope.authority_epoch !== control.rows[0].authority_epoch) {
         throw new CoordinationBlockedError("SCOPE_EPOCH_MISMATCH");
       }
-      if (scope.current_reservation_id && new Date(scope.lease_until).getTime() > Date.now()) {
+
+      // Expire the prior row before inserting the replacement; otherwise the
+      // partial unique index can reject a logically expired ACTIVE reservation.
+      await client.query(
+        `UPDATE reservations SET status='EXPIRED'
+         WHERE scope_id=$1 AND status='ACTIVE' AND lease_until <= clock_timestamp()`,
+        [input.scopeId]
+      );
+      const liveLease = await client.query(
+        "SELECT (lease_until > clock_timestamp()) AS is_live FROM coordination_scopes WHERE scope_id=$1",
+        [input.scopeId]
+      );
+      if (scope.current_reservation_id && liveLease.rows[0]?.is_live) {
         throw new CoordinationConflictError("RESOURCE_ALREADY_RESERVED");
       }
 
@@ -69,7 +120,7 @@ export class PostgresCoordinationAdapter {
         [reservationId,input.scopeId,input.ownerId,generation,control.rows[0].authority_epoch,input.leaseMs]
       );
       await client.query(
-        `UPDATE reservations SET status='EXPIRED'
+        `UPDATE reservations SET status='SUPERSEDED'
          WHERE scope_id=$1 AND reservation_id<>$2 AND status='ACTIVE'`,
         [input.scopeId,reservationId]
       );
@@ -100,7 +151,7 @@ export class PostgresCoordinationAdapter {
       await client.query("COMMIT");
       return Object.freeze({commandId,reservationId,outboxId,idempotencyKey,scopeId:input.scopeId,
         ownerId:input.ownerId,fencingGeneration:generation,authorityEpoch:control.rows[0].authority_epoch,
-        payloadDigest,leaseUntil:reservation.rows[0].lease_until});
+        payloadDigest,leaseUntil:reservation.rows[0].lease_until,replayed:false});
     } catch (error) {
       try { await client.query("ROLLBACK"); } catch {}
       throw error;
@@ -154,13 +205,14 @@ export class PostgresCoordinationAdapter {
         throw new CoordinationBlockedError("DISPATCH_AUTHORITY_NOT_CURRENT");
       }
       const scope = await client.query(
-        "SELECT current_owner_id,fencing_generation,authority_epoch,lease_until FROM coordination_scopes WHERE scope_id=$1 FOR UPDATE",
+        `SELECT current_owner_id,fencing_generation,authority_epoch,
+                (lease_until > clock_timestamp()) AS lease_live
+         FROM coordination_scopes WHERE scope_id=$1 FOR UPDATE`,
         [scopeId]
       );
       const row = scope.rows[0];
       if (!row || row.current_owner_id !== ownerId || row.authority_epoch !== authorityEpoch ||
-          Number(row.fencing_generation) !== fencingGeneration ||
-          new Date(row.lease_until).getTime() <= Date.now()) {
+          Number(row.fencing_generation) !== fencingGeneration || row.lease_live !== true) {
         throw new CoordinationConflictError("STALE_FENCING_TOKEN_REJECTED");
       }
       await client.query("COMMIT");
