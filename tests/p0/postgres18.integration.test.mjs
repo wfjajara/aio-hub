@@ -352,6 +352,67 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
           assert.equal(rows.rows[0].claim_owner,null);
           assert.equal(rows.rows[0].claim_until,null);
         }
+
+        
+        // Revocation during the out-of-transaction authoritative readback
+        // must prevent finalization and leave the attempt blocked for review.
+        const raceInput = input({scopeId:`scope-revoke-readback-${randomUUID()}`,
+          contractId,contractVersion:"1",contractSha256:digest});
+        const raceAccepted = await adapter.acceptAndReserve(raceInput);
+        await pool.query(
+          `UPDATE outbox SET state='CLAIMED',claim_owner='revoke-race-worker',
+           claim_until=clock_timestamp()+interval '1 minute' WHERE outbox_id=$1`,
+          [raceAccepted.outboxId]
+        );
+        const raceGate = await adapter.lockDispatchForContract({
+          scopeId:raceInput.scopeId,authorityEpoch:epoch,
+          fencingGeneration:raceAccepted.fencingGeneration,ownerId:raceAccepted.ownerId,
+          commandId:raceAccepted.commandId,outboxId:raceAccepted.outboxId,
+          workerId:"revoke-race-worker",contractId,contractVersion:"1",contractSha256:digest
+        });
+        await adapter.markDispatchAttemptUnknown({
+          attemptId:raceGate.attemptId,workerId:"revoke-race-worker",
+          reason:"simulated-timeout-before-readback"
+        });
+        await adapter.beginDispatchReconciliation({
+          attemptId:raceGate.attemptId,workerId:"revoke-race-worker",
+          reconciliationReference:"isolated-revoke-race-reconciliation"
+        });
+        let verifierStarted;
+        const started = new Promise(resolve => { verifierStarted=resolve; });
+        let releaseVerifier;
+        const waitForRelease = new Promise(resolve => { releaseVerifier=resolve; });
+        const racingVerifierAdapter = new PostgresCoordinationAdapter(pool, {
+          evidenceVerifier: async ({outcome,evidenceReference}) => {
+            verifierStarted();
+            await waitForRelease;
+            return {verified:true,authorityId:"isolated-test-authority",
+              reference:evidenceReference,
+              sha256:createHash("sha256").update(`verified:${outcome}:${evidenceReference}`).digest("hex")};
+          }
+        });
+        const finalization = racingVerifierAdapter.verifyDispatchOutcome({
+          attemptId:raceGate.attemptId,workerId:"revoke-race-worker",
+          outcome:"COMMITTED",evidenceReference:"isolated-revoke-race-readback"
+        });
+        await started;
+        await pool.query(
+          "UPDATE destination_contracts SET approval_state='REVOKED',revoked_at=clock_timestamp() WHERE contract_id=$1",
+          [contractId]
+        );
+        releaseVerifier();
+        await assert.rejects(
+          () => finalization,
+          error => error instanceof CoordinationBlockedError &&
+            error.code==="DISPATCH_OUTCOME_CONTRACT_NOT_CURRENT"
+        );
+        const raceState = await pool.query(
+          `SELECT a.state,o.state AS outbox_state FROM dispatch_attempts a
+           JOIN outbox o USING(outbox_id) WHERE a.attempt_id=$1`,
+          [raceGate.attemptId]
+        );
+        assert.equal(raceState.rows[0].state,"RECONCILING");
+        assert.equal(raceState.rows[0].outbox_state,"BLOCKED");
       });
 
       await t.test("changed intent under an existing idempotency key is rejected", async () => {
