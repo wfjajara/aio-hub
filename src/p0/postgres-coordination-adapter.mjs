@@ -75,7 +75,8 @@ export class PostgresCoordinationAdapter {
       const replay = await client.query(
         `SELECT c.command_id,c.tenant_id,c.operation,c.scope_id,c.owner_id,c.reservation_id,
                 c.fencing_generation,c.authority_epoch,c.idempotency_key,c.lease_ms,c.payload_sha256,
-                c.authorization_ref,o.outbox_id,o.destination_id,r.lease_until
+                c.authorization_ref,c.contract_id,c.contract_version,c.contract_sha256,
+                o.outbox_id,o.destination_id,r.lease_until
          FROM commands c
          JOIN outbox o ON o.command_id=c.command_id
          JOIN reservations r ON r.reservation_id=c.reservation_id
