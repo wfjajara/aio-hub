@@ -191,7 +191,7 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
         await pool.query("UPDATE coordination_control SET operational_state='ACTIVE' WHERE singleton=TRUE");
       });
 
-      await contractTest.test("durable approved destination contract is bound and required at dispatch", async (contractTest) => {
+      await t.test("durable approved destination contract is bound and required at dispatch", async (contractTest) => {
         const contractEpoch = (await pool.query("SELECT authority_epoch FROM coordination_control WHERE singleton=TRUE")).rows[0].authority_epoch;
         const scopeId = `scope-contract-${randomUUID()}`;
         const contractId = randomUUID();
