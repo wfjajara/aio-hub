@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createHash } from "node:crypto";
+import { validateDestinationContract, assertContractAllowsAutonomousExecution } from "./destination-contract.mjs";
 
 export class CoordinationConflictError extends Error {
   constructor(code) { super(code); this.name = "CoordinationConflictError"; this.code = code; }
@@ -66,6 +67,16 @@ export class PostgresCoordinationAdapter {
             sha256(canonicalJson(row.contract_document)) !== input.contractSha256 ||
             row.fencing_mode === "MANUAL_ONLY") {
           throw new CoordinationBlockedError("DESTINATION_CONTRACT_NOT_APPROVED_OR_BOUND");
+        }
+        try {
+          const validated = validateDestinationContract(row.contract_document);
+          assertContractAllowsAutonomousExecution(validated);
+          if (validated.contractId !== input.contractId || validated.version !== input.contractVersion ||
+              validated.destinationId !== input.destinationId || validated.operation !== input.operation) {
+            throw new TypeError("DESTINATION_CONTRACT_IDENTITY_MISMATCH");
+          }
+        } catch {
+          throw new CoordinationBlockedError("DESTINATION_CONTRACT_SCHEMA_INVALID");
         }
       }
 
@@ -287,6 +298,16 @@ export class PostgresCoordinationAdapter {
       const calculatedDigest = sha256(canonicalJson(b.contract_document));
       if (calculatedDigest !== contractSha256) {
         throw new CoordinationBlockedError("DISPATCH_DESTINATION_CONTRACT_DIGEST_MISMATCH");
+      }
+      try {
+        const validated = validateDestinationContract(b.contract_document);
+        assertContractAllowsAutonomousExecution(validated);
+        if (validated.contractId !== contractId || validated.version !== contractVersion ||
+            validated.destinationId !== b.destination_id || validated.operation !== b.operation) {
+          throw new TypeError("DISPATCH_DESTINATION_CONTRACT_IDENTITY_MISMATCH");
+        }
+      } catch {
+        throw new CoordinationBlockedError("DISPATCH_DESTINATION_CONTRACT_SCHEMA_INVALID");
       }
       if (b.fencing_mode === "MANUAL_ONLY") {
         throw new CoordinationBlockedError("DESTINATION_CONTRACT_MANUAL_ONLY");
