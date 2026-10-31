@@ -236,6 +236,25 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
           ownerId:accepted.ownerId,commandId:accepted.commandId,outboxId:accepted.outboxId,
           workerId:"contract-test-worker",contractId,contractVersion:"1",contractSha256:digest
         };
+        // Adversarial scope substitution: a second scope with matching owner,
+        // epoch and fencing generation must not authorize the first command.
+        const unrelatedScopeId = `${scopeId}-unrelated`;
+        await pool.query(
+          `INSERT INTO coordination_scopes(
+             scope_id,fencing_generation,current_reservation_id,current_owner_id,lease_until,authority_epoch
+           ) VALUES($1,$2,$3,$4,clock_timestamp()+interval '1 minute',$5)`,
+          [unrelatedScopeId,accepted.fencingGeneration,accepted.reservationId,accepted.ownerId,contractEpoch]
+        );
+        await assert.rejects(
+          () => adapter.lockDispatchForContract({...gateInput,scopeId:unrelatedScopeId}),
+          error => error instanceof CoordinationConflictError &&
+            error.code === "DISPATCH_COMMAND_AUTHORITY_BINDING_MISMATCH"
+        );
+        const noAttemptAfterScopeSubstitution = await pool.query(
+          "SELECT count(*)::int AS n FROM dispatch_attempts WHERE outbox_id=$1",
+          [accepted.outboxId]
+        );
+        assert.equal(noAttemptAfterScopeSubstitution.rows[0].n,0);
         // Negative dispatch-gate cases: stale version and tampered digest must
         // fail before any dispatch attempt is created.
         await assert.rejects(
