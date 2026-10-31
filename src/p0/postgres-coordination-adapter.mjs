@@ -534,6 +534,31 @@ export class PostgresCoordinationAdapter {
    * Read a persisted attempt and its immutable dispatch intent for a recovery
    * process. This lookup is independent of the original outbox claim/worker.
    */
+  /**
+   * Bounded deterministic discovery only; each candidate must still acquire
+   * its own durable recovery lease before any readback/finalization.
+   */
+  async listRecoverableDispatchAttempts({authorityEpoch,limit=25}) {
+    if (typeof authorityEpoch!=="string" || !authorityEpoch.trim() ||
+        !Number.isSafeInteger(limit) || limit<1 || limit>100) {
+      throw new TypeError("RECOVERY_DISCOVERY_INPUT_INVALID");
+    }
+    const client=await this.pool.connect();
+    try {
+      const result=await client.query(
+        `SELECT a.attempt_id,a.authority_epoch,a.state
+         FROM dispatch_attempts a
+         JOIN coordination_control cc ON cc.singleton=TRUE
+         WHERE a.authority_epoch=$1 AND cc.authority_epoch=$1
+           AND cc.operational_state='ACTIVE'
+           AND a.state IN ('UNKNOWN','RECONCILING')
+         ORDER BY a.attempt_id ASC LIMIT $2`,
+        [authorityEpoch,limit]
+      );
+      return Object.freeze(result.rows.map(row=>Object.freeze({...row})));
+    } finally { client.release(); }
+  }
+
   async getDispatchAttemptForRecovery({attemptId,authorityEpoch}) {
     if (!attemptId || !authorityEpoch) throw new TypeError("RECOVERY_ATTEMPT_LOOKUP_INPUT_INVALID");
     const client=await this.pool.connect();
