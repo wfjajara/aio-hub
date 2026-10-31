@@ -15,15 +15,51 @@ export class ConformanceError extends Error {
   }
 }
 
-function canonicalJson(value) {
-  if (value === null || typeof value !== "object") {
-    const encoded = JSON.stringify(value);
-    if (encoded === undefined) throw new ConformanceError("PAYLOAD_NOT_CANONICAL_JSON");
-    return encoded;
+function canonicalJson(value, ancestors = new Set()) {
+  if (value === null) return "null";
+  if (typeof value === "string" || typeof value === "boolean") return JSON.stringify(value);
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) throw new ConformanceError("PAYLOAD_NOT_CANONICAL_JSON");
+    return JSON.stringify(value);
   }
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
-  return `{${Object.keys(value).sort().map(k =>
-    `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(",")}}`;
+  if (typeof value !== "object") throw new ConformanceError("PAYLOAD_NOT_CANONICAL_JSON");
+  if (ancestors.has(value)) throw new ConformanceError("PAYLOAD_NOT_CANONICAL_JSON");
+
+  ancestors.add(value);
+  try {
+    if (Array.isArray(value)) {
+      const ownKeys = Reflect.ownKeys(value);
+      if (ownKeys.some(key => typeof key === "symbol" ||
+          (key !== "length" && !/^(0|[1-9][0-9]*)$/.test(key)))) {
+        throw new ConformanceError("PAYLOAD_NOT_CANONICAL_JSON");
+      }
+      const items = [];
+      for (let i = 0; i < value.length; i++) {
+        if (!Object.hasOwn(value, i)) throw new ConformanceError("PAYLOAD_NOT_CANONICAL_JSON");
+        items.push(canonicalJson(value[i], ancestors));
+      }
+      return `[${items.join(",")}]`;
+    }
+
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw new ConformanceError("PAYLOAD_NOT_CANONICAL_JSON");
+    }
+    if (Reflect.ownKeys(value).some(key => typeof key === "symbol")) {
+      throw new ConformanceError("PAYLOAD_NOT_CANONICAL_JSON");
+    }
+    const keys = Object.keys(value).sort();
+    for (const key of keys) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor?.enumerable || !Object.hasOwn(descriptor, "value")) {
+        throw new ConformanceError("PAYLOAD_NOT_CANONICAL_JSON");
+      }
+    }
+    return `{${keys.map(key =>
+      `${JSON.stringify(key)}:${canonicalJson(value[key], ancestors)}`).join(",")}}`;
+  } finally {
+    ancestors.delete(value);
+  }
 }
 
 export function digestTestPayload(payload) {
@@ -38,6 +74,7 @@ export class LocalDestinationConformanceSimulator {
   #unknown = new Map();
   #dispatchReady = new Set();
   #recoveryGateOpen = true;
+  #recoveryEpoch = null;
 
   #fenceKey(resourceId) { return resourceId; }
   #effectKey(resourceId, idempotencyKey) { return `${resourceId}\u0000${idempotencyKey}`; }
@@ -46,6 +83,9 @@ export class LocalDestinationConformanceSimulator {
     if (!this.#recoveryGateOpen) throw new ConformanceError("RESTORE_RECOVERY_GATE_CLOSED");
     if (![resourceId, ownerId, authorityEpoch].every(v => typeof v === "string" && v.trim())) {
       throw new ConformanceError("FENCE_IDENTITY_REQUIRED");
+    }
+    if (this.#recoveryEpoch && authorityEpoch !== this.#recoveryEpoch) {
+      throw new ConformanceError("RESTORE_AUTHORITY_EPOCH_MISMATCH");
     }
     if (!Number.isSafeInteger(generation) || generation <= 0) {
       throw new ConformanceError("INVALID_FENCE_GENERATION");
@@ -69,6 +109,9 @@ export class LocalDestinationConformanceSimulator {
 
   confirmGeneration({ resourceId, generation, ownerId, authorityEpoch }) {
     if (!this.#recoveryGateOpen) throw new ConformanceError("RESTORE_RECOVERY_GATE_CLOSED");
+    if (this.#recoveryEpoch && authorityEpoch !== this.#recoveryEpoch) {
+      throw new ConformanceError("RESTORE_AUTHORITY_EPOCH_MISMATCH");
+    }
     const current = this.#fences.get(this.#fenceKey(resourceId));
     if (!current || current.generation !== generation ||
         current.ownerId !== ownerId || current.authorityEpoch !== authorityEpoch) {
@@ -88,9 +131,16 @@ export class LocalDestinationConformanceSimulator {
     if (!Number.isSafeInteger(generation) || generation <= 0) {
       throw new ConformanceError("INVALID_FENCE_GENERATION");
     }
+    const payloadCanonical = canonicalJson(payload);
     const payloadSnapshot = clone(payload);
-    const payloadDigest = digestTestPayload(payloadSnapshot);
+    const payloadDigest = createHash("sha256").update(canonicalJson(payloadSnapshot)).digest("hex");
+    if (payloadCanonical !== canonicalJson(payloadSnapshot)) {
+      throw new ConformanceError("PAYLOAD_SNAPSHOT_MISMATCH");
+    }
     const effectKey = this.#effectKey(resourceId, idempotencyKey);
+    if (this.#unknown.has(effectKey)) {
+      throw new ConformanceError("RETRY_BLOCKED_OUTCOME_UNKNOWN");
+    }
     const existing = this.#receipts.get(effectKey);
     if (existing) {
       const same = existing.operation === operation &&
@@ -99,9 +149,6 @@ export class LocalDestinationConformanceSimulator {
         existing.authorityEpoch === authorityEpoch;
       if (!same) throw new ConformanceError("IDEMPOTENCY_KEY_REUSE_CONFLICT");
       return Object.freeze({ ...clone(existing), classification: "DUPLICATE_RECONCILED" });
-    }
-    if (this.#unknown.has(effectKey)) {
-      throw new ConformanceError("RETRY_BLOCKED_OUTCOME_UNKNOWN");
     }
     if (!this.#recoveryGateOpen) throw new ConformanceError("RESTORE_RECOVERY_GATE_CLOSED");
     if (!this.#dispatchReady.has(resourceId)) {
@@ -154,6 +201,7 @@ export class LocalDestinationConformanceSimulator {
     ]));
     this.#unknown.clear();
     this.#dispatchReady.clear();
+    this.#recoveryEpoch = null;
     this.#recoveryGateOpen = false;
   }
 
@@ -165,10 +213,14 @@ export class LocalDestinationConformanceSimulator {
   }
 
   reconcileRestore({ independentAuthorityVerified, priorOwnersInvalidated, authorityEpoch }) {
+    if (this.#recoveryGateOpen || !this.#fences.size && !this.#receipts.size) {
+      throw new ConformanceError("RESTORE_RECOVERY_NOT_PENDING");
+    }
     if (!independentAuthorityVerified || !priorOwnersInvalidated ||
         typeof authorityEpoch !== "string" || !authorityEpoch.trim()) {
       throw new ConformanceError("RESTORE_EPOCH_PROOF_INSUFFICIENT");
     }
+    this.#recoveryEpoch = authorityEpoch;
     this.#recoveryGateOpen = true;
     this.#dispatchReady.clear();
     return Object.freeze({ recoveryGate: "OPEN", authorityEpoch });
