@@ -90,3 +90,19 @@ test("canonical payload digest is stable across object key order", () => {
     digestDestinationPayload({b:{y:3,x:2},a:1})
   );
 });
+
+test("stored effect is isolated from caller mutation and readback mutation", () => {
+  const destination = new InMemoryProtectedDestination();
+  destination.acceptFence("resource-1", 9);
+  const payload = { nested: { value: "immutable" } };
+  const input = {
+    resourceId: "resource-1", fencingToken: 9, idempotencyKey: "k-9",
+    payloadDigest: digestDestinationPayload(payload), operation: "create", payload
+  };
+  destination.applyEffect(input);
+  payload.nested.value = "caller-mutated";
+  const readback = destination.readEffect("k-9");
+  assert.equal(readback.payload.nested.value, "immutable");
+  assert.throws(() => { readback.payload.nested.value = "readback-mutated"; }, TypeError);
+  assert.equal(destination.readEffect("k-9").payload.nested.value, "immutable");
+});
