@@ -21,6 +21,7 @@ AIO Hub is the command center within the AIO Digital Office. It is a dedicated, 
 ## Repository map
 
 - `docs/` — architecture, governance, contracts, and decision records.
+- `docs/governance/GESTAO-INTELIGENTE-GOVERNANCE-PACK-v1.0.md` — approved integrated governance and control pack for the Gestão Inteligente department; documentary approval only, with technical implementation and concrete parameterization tracked separately.
 - `docs/decisions/` — Architecture Decision Records (ADRs), including explicit status and approval state.
 - `docs/operations/` — operational protocols, verification, and runbooks.
 - `docs/audit/` — audit findings and evidence references.
