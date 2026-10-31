@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { randomUUID, createHash } from "node:crypto";
 import { PostgresCoordinationAdapter, CoordinationBlockedError, CoordinationConflictError } from "../../src/p0/postgres-coordination-adapter.mjs";
+import { dispatchClaimedOutboxItem } from "../../src/p0/provider-neutral-worker.mjs";
 
 const databaseUrl = process.env.P0_DATABASE_URL;
 const here = dirname(fileURLToPath(import.meta.url));
@@ -664,6 +665,152 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
         );
         assert.equal(raceState.rows[0].state,"RECONCILING");
         assert.equal(raceState.rows[0].outbox_state,"BLOCKED");
+
+        // Exercise the provider-neutral worker against the real PostgreSQL
+        // coordination adapter: competing claims, durable UNKNOWN, recovery
+        // lease takeover, stale reconciler rejection, and takeover finalization.
+        await pool.query(
+          "UPDATE destination_contracts SET approval_state='APPROVED',revoked_at=NULL WHERE contract_id=$1",
+          [contractId]
+        );
+        const workerCoordination = new PostgresCoordinationAdapter(pool, {
+          recoveryAuthorizer: async ({reconcilerId,authorizationRef}) => ({
+            authorized: authorizationRef === "isolated-worker-reconciler",
+            authorityId: authorizationRef === "isolated-worker-reconciler"
+              ? `isolated-authority:${reconcilerId}` : ""
+          }),
+          evidenceVerifier: async ({outcome,evidenceReference,actor}) => ({
+            verified: true, authorityId: `isolated-authority:${actor.id}`,
+            reference: evidenceReference,
+            sha256: createHash("sha256").update(`verified:${outcome}:${evidenceReference}`).digest("hex")
+          })
+        });
+        const fakeProvider = (overrides={}) => ({
+          providerId:"isolated-fake-provider",destinationId:"aio-hub-internal-test",
+          operation:"internal.integration-test",enforcementMode:"DESTINATION_FENCING",
+          supportsIdempotency:true,
+          execute:async()=>({reference:"isolated-fake-execution"}),
+          readback:async()=>({outcome:"COMMITTED",reference:"isolated-fake-readback"}),
+          verifyEvidence:async evidence=>({
+            verified:true,outcome:evidence.outcome,authorityId:"isolated-fake-authority",
+            reference:evidence.reference,
+            sha256:createHash("sha256").update(`fake:${evidence.outcome}:${evidence.reference}`).digest("hex")
+          }),
+          ...overrides
+        });
+        const makeWorkerItem = async (suffix) => {
+          const request=input({scopeId:`scope-worker-${suffix}-${randomUUID()}`,
+            contractId,contractVersion:"1",contractSha256:digest});
+          const accepted=await adapter.acceptAndReserve(request);
+          await pool.query(
+            "UPDATE outbox SET next_attempt_at=clock_timestamp()+interval '1 hour' WHERE outbox_id<>$1 AND state IN ('PENDING','CLAIMED')",
+            [accepted.outboxId]
+          );
+          return {request,accepted};
+        };
+
+        await t.test("integrated worker: competing PostgreSQL claims admit one worker and commit after readback", async()=>{
+          const {accepted}=await makeWorkerItem("concurrent");
+          const [claimA,claimB]=await Promise.all([
+            adapter.claimNext("integrated-worker-A",60000),
+            adapter.claimNext("integrated-worker-B",60000)
+          ]);
+          const claims=[claimA,claimB].filter(Boolean);
+          assert.equal(claims.length,1,"one PostgreSQL row lock may grant only one live claim");
+          const claimed=claims[0], workerId=claimed.claim_owner;
+          assert.equal(claimed.outbox_id,accepted.outboxId);
+          const authority={scopeId:accepted.scopeId,ownerId:accepted.ownerId,
+            authorityEpoch:accepted.authorityEpoch,fencingGeneration:accepted.fencingGeneration};
+          let executeCalls=0,readbackCalls=0;
+          const result=await dispatchClaimedOutboxItem({
+            coordination:workerCoordination,claimed,authority,workerId,
+            adapter:fakeProvider({
+              execute:async()=>{executeCalls++;return {reference:"integrated-execution-001"};},
+              readback:async()=>{readbackCalls++;return {outcome:"COMMITTED",reference:"integrated-readback-001"};}
+            }),
+            recovery:{reconcilerId:workerId,authorizationRef:"isolated-worker-reconciler",leaseMs:30000}
+          });
+          assert.equal(result.state,"COMMITTED");
+          assert.equal(result.retryAllowed,false);
+          assert.equal(result.recoveryLeaseReleased,true);
+          assert.equal(executeCalls,1);
+          assert.equal(readbackCalls,1);
+          const persisted=await pool.query(
+            `SELECT a.state,o.state AS outbox_state,ro.state AS recovery_state
+             FROM dispatch_attempts a JOIN outbox o USING(outbox_id)
+             JOIN dispatch_recovery_ownership ro USING(attempt_id)
+             WHERE a.attempt_id=$1`,[result.attemptId]
+          );
+          assert.deepEqual(persisted.rows[0],{
+            state:"COMMITTED",outbox_state:"COMMITTED",recovery_state:"RELEASED"
+          });
+        });
+
+        await t.test("integrated worker: expired recovery lease takeover fences stale worker and allows new owner to reconcile", async()=>{
+          const {accepted}=await makeWorkerItem("takeover");
+          const claimed=await adapter.claimNext("integrated-worker-stale",60000);
+          assert.ok(claimed);
+          assert.equal(claimed.outbox_id,accepted.outboxId);
+          const authority={scopeId:accepted.scopeId,ownerId:accepted.ownerId,
+            authorityEpoch:accepted.authorityEpoch,fencingGeneration:accepted.fencingGeneration};
+          let readbackStartedResolve,releaseReadbackResolve;
+          const readbackStarted=new Promise(resolve=>{readbackStartedResolve=resolve;});
+          const releaseReadback=new Promise(resolve=>{releaseReadbackResolve=resolve;});
+          const staleWorkerPromise=dispatchClaimedOutboxItem({
+            coordination:workerCoordination,claimed,authority,workerId:"integrated-worker-stale",
+            adapter:fakeProvider({
+              readback:async()=>{
+                readbackStartedResolve();
+                await releaseReadback;
+                return {outcome:"COMMITTED",reference:"takeover-readback-001"};
+              }
+            }),
+            recovery:{reconcilerId:"integrated-worker-stale",
+              authorizationRef:"isolated-worker-reconciler",leaseMs:30000}
+          });
+          await readbackStarted;
+          const expired=await pool.query(
+            `UPDATE dispatch_recovery_ownership SET lease_until=clock_timestamp()-interval '1 second'
+             WHERE attempt_id=(SELECT attempt_id FROM dispatch_attempts WHERE outbox_id=$1)
+             RETURNING attempt_id,recovery_id,generation`,[accepted.outboxId]
+          );
+          assert.equal(expired.rowCount,1);
+          const attemptId=expired.rows[0].attempt_id;
+          const takeover=await workerCoordination.acquireRecoveryOwnership({
+            attemptId,reconcilerId:"integrated-reconciler-takeover",
+            authorizationRef:"isolated-worker-reconciler",authorityEpoch:accepted.authorityEpoch,leaseMs:30000
+          });
+          assert.equal(takeover.generation,2);
+          releaseReadbackResolve();
+          const staleResult=await staleWorkerPromise;
+          assert.equal(staleResult.state,"UNKNOWN");
+          assert.equal(staleResult.retryAllowed,false);
+          const takeoverFinalized=await workerCoordination.verifyDispatchOutcome({
+            attemptId,recoveryOwnership:{
+              recoveryId:takeover.recoveryId,reconcilerId:"integrated-reconciler-takeover",
+              generation:takeover.generation,authorityEpoch:accepted.authorityEpoch
+            },
+            outcome:"COMMITTED",evidenceReference:"takeover-readback-001"
+          });
+          assert.equal(takeoverFinalized.terminalTransitionApplied,true);
+          assert.equal(takeoverFinalized.retryAllowed,false);
+          const released=await workerCoordination.releaseRecoveryOwnership({
+            recoveryId:takeover.recoveryId,attemptId,
+            reconcilerId:"integrated-reconciler-takeover",generation:takeover.generation
+          });
+          assert.equal(released.state,"RELEASED");
+          const persisted=await pool.query(
+            `SELECT a.state,o.state AS outbox_state,ro.state AS recovery_state,
+                    ro.reconciler_id,ro.generation
+             FROM dispatch_attempts a JOIN outbox o USING(outbox_id)
+             JOIN dispatch_recovery_ownership ro USING(attempt_id)
+             WHERE a.attempt_id=$1 ORDER BY ro.generation DESC LIMIT 1`,[attemptId]
+          );
+          assert.deepEqual(persisted.rows[0],{
+            state:"COMMITTED",outbox_state:"COMMITTED",recovery_state:"RELEASED",
+            reconciler_id:"integrated-reconciler-takeover",generation:"2"
+          });
+        });
 
       });
 
