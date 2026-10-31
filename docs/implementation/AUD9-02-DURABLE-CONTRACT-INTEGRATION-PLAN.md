@@ -157,3 +157,14 @@ This addendum supersedes the earlier sections above that described the dispatch 
 **Still OPEN/P0:** real destination-native fencing or a concrete approved idempotency-plus-authoritative-readback implementation; authenticated provider evidence/readback; destination-specific operation contracts and owner approval; crash/restart reconciliation; backup restore with independent epoch rotation and rejection of old fencing tokens at the protected destination; independent security/operations review. The current Google Drive component is metadata READ-ONLY and does not implement a remote mutation destination or prove external effect fencing.
 
 No green test result is evidence of production authorization. No live external destination, production credential, provider provisioning, migration on production, merge or deployment is authorized by this update.
+
+
+## Evidence refinement — 2026-10-31 (durable recovery ownership)
+
+The earlier statement that recovery ownership exists only as a pure model is superseded for the current branch. Migration `004_durable_recovery_ownership.sql` persists recovery leases and history. `PostgresCoordinationAdapter` implements acquisition, current-lease assertion and terminal-only release using PostgreSQL transactions, row locks and `clock_timestamp()`; acquisition requires an injected trusted recovery authorizer.
+
+The PostgreSQL 18 integration harness verifies unauthorized reconciler rejection, live-owner exclusion, expired lease takeover with a higher generation, stale owner rejection, no release before terminal outcome, lease expiry during the evidence-verification interval blocking finalization, successful isolated-verifier finalization, release, and persisted EXPIRED/RELEASED generation history. It also verifies outbox lease reclamation by a replacement worker without duplicating the durable command.
+
+These are bounded durable coordination/recovery tests, not proof of a real provider readback, production identity service, actual process termination at every crash point, real backup restore, independent epoch rotation, or remote destination stale-token rejection. The integration restore scenario simulates a locked state and epoch change in the isolated database; it does not restore a backup.
+
+AUD9-02 and AUD9-01 remain OPEN/P0 for the external destination, authenticated readback and full restore/crash proof obligations stated above.

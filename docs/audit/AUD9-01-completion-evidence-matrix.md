@@ -201,3 +201,14 @@ This addendum supersedes only earlier status statements that conflict with the b
 | Reviews, infrastructure selection and ratification | OPEN | OPS, Security/Risk and Orchestrator attributable reviews; provider/region/engine selection and CEO ratification remain outstanding. |
 
 The successful CI snapshot proves only the checked-in test suites, not a deployed PostgreSQL service, cloud hosting, live provider integration, remote exactly-once effects or production readiness. AUD9-01 remains OPEN/P0. AUD9-02 remains an independent OPEN/P0 blocker. No merge, deployment, provisioning or external dispatch is authorized.
+
+
+## P. Recovery implementation evidence refinement — 2026-10-31
+
+The earlier statement that recovery ownership was only a pure model is incomplete for the current branch and is superseded by this addendum. The branch contains migration `004_durable_recovery_ownership.sql` and PostgreSQL adapter methods `acquireRecoveryOwnership()`, `assertRecoveryOwnershipCurrent()`, and `releaseRecoveryOwnership()`.
+
+Bounded PostgreSQL 18 integration coverage exercises: authorization fail-closed through an injected test authorizer; one live owner per attempt; expiry/takeover with generation increment; stale-owner rejection; refusal to release before terminal outcome; revalidation of the recovery lease after the evidence-verifier call; verified terminal finalization in the isolated test verifier; release and persisted ownership history. The suite also exercises outbox claim reclamation after lease expiry by a replacement worker while confirming one durable command remains.
+
+This is durable recovery-coordination and lease-reclaim evidence in an isolated PostgreSQL test database. It is NOT proof of a real operating-system process crash at every dispatch boundary, a production identity authority, live destination reconciliation, an actual backup restore, independent epoch rotation ceremony, or destination-side rejection of pre-restore fencing tokens. The restore test changes control state/epoch inside the isolated database; it is not a backup/restore drill.
+
+AUD9-01 remains OPEN/P0 for full crash/failover/restore and protected-destination fencing proof, engine/provider ratification and required reviews. AUD9-02 remains OPEN/P0 for live destination-native enforcement or a concrete approved idempotency-plus-authoritative-readback adapter, authenticated provider evidence, and destination owner approval. No production dispatch, merge or deployment is authorized.

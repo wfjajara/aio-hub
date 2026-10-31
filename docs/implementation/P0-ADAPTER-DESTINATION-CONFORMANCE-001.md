@@ -136,3 +136,10 @@ The earlier statement that no durable database adapter exists is superseded for 
 The provider-neutral port and protected-destination sandbox remain conformance abstractions. The sandbox is process-local; the provider port itself does not supply network I/O, credentials, authenticated readback or destination-native atomic fencing. Google Drive transport currently exposes metadata READ-ONLY behavior and blocks mutation. Therefore AC-04/05/12/13 and the related remote destination proof obligations are not satisfied by these components.
 
 AUD9-01 and AUD9-02 remain OPEN/P0. This conformance contract remains a specification and evidence checklist, not production approval. No provider, region, paid infrastructure, live external effect, merge or deployment is authorized.
+
+
+## Evidence refinement — 2026-10-31 (durable recovery coordination)
+
+For the current branch, durable recovery coordination is implemented beyond the pure reference model: migration `004_durable_recovery_ownership.sql` and PostgreSQL adapter methods persist recovery ownership, arbitrate leases with database time, reject stale generations, and permit release only after a terminal attempt outcome. The PostgreSQL 18 integration suite exercises authorization rejection, lease exclusion/takeover, stale-owner rejection, expiry during verification, terminal finalization through an injected test verifier, and ownership-history readback. A separate integration case reclaims an expired outbox claim under a replacement worker while confirming the accepted command remains singular.
+
+This satisfies bounded durable coordination evidence, not all crash-recovery conformance criteria. No actual backup restore, independent epoch ceremony, live destination fencing, production identity authority or authenticated provider readback is established. AC-04/05/12/13 and the full recovery/restore proof obligations remain open pending a concrete destination implementation and destructive recovery evidence. No production approval is implied.
