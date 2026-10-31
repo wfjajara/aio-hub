@@ -34,7 +34,10 @@ export function createGoogleDriveMetadataTransport(client) {
         fileId: evidence.fileId,
         expectedMetadataSha256: evidence.metadataSha256
       });
-      if (!current.verified) {
+      if (!current || current.verified !== true ||
+          current.authorityId !== "google-drive" ||
+          current.file?.id !== evidence.fileId ||
+          current.metadataSha256 !== evidence.metadataSha256) {
         return { verified: false, reason: "GOOGLE_DRIVE_METADATA_READBACK_MISMATCH" };
       }
       return {
