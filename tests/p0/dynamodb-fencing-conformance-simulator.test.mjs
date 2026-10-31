@@ -194,3 +194,22 @@ test("canonical payload hashing rejects hidden, accessor, and custom array prope
       error => error.code === "PAYLOAD_NOT_CANONICAL_JSON");
   }
 });
+
+
+test("restore preserves unresolved unknown outcomes and continues to block blind retry", () => {
+  const source = new LocalDestinationConformanceSimulator();
+  ready(source);
+  assert.throws(() => source.executeEffect(effect(), { fault: "UNKNOWN_BEFORE_COMMIT" }),
+    /OUTCOME_UNKNOWN/);
+  const restored = new LocalDestinationConformanceSimulator();
+  restored.restoreSnapshot(source.exportSnapshot());
+  restored.reconcileRestore({
+    independentAuthorityVerified: true, priorOwnersInvalidated: true, authorityEpoch: "epoch-2"
+  });
+  assert.equal(restored.reconcileUnknown({
+    resourceId: "resource-A", idempotencyKey: "key-1"
+  }).classification, "OUTCOME_UNKNOWN");
+  assert.throws(() => restored.executeEffect(effect({
+    ...fence(2, "owner-2", "epoch-2")
+  })), /RETRY_BLOCKED_OUTCOME_UNKNOWN/);
+});
