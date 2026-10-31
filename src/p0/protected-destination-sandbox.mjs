@@ -4,7 +4,24 @@
  * This module demonstrates atomic effect-boundary checks in one process.
  * It is NOT durable, distributed, or a production destination.
  */
+import { createHash } from "node:crypto";
 import { ConflictError } from "./reference-model.mjs";
+
+function canonicalJson(value) {
+  if (value === null || typeof value !== "object") {
+    const encoded = JSON.stringify(value);
+    if (encoded === undefined) throw new TypeError("PAYLOAD_NOT_CANONICAL_JSON");
+    return encoded;
+  }
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  const entries = Object.keys(value).sort().map(key =>
+    `${JSON.stringify(key)}:${canonicalJson(value[key])}`);
+  return `{${entries.join(",")}}`;
+}
+
+export function digestDestinationPayload(payload) {
+  return createHash("sha256").update(canonicalJson(payload)).digest("hex");
+}
 
 export class InMemoryProtectedDestination {
   #fences = new Map();
@@ -35,6 +52,10 @@ export class InMemoryProtectedDestination {
     }
     if (!Number.isSafeInteger(fencingToken) || fencingToken <= 0) {
       throw new TypeError("INVALID_FENCING_TOKEN");
+    }
+    const actualDigest = digestDestinationPayload(payload);
+    if (!/^[a-f0-9]{64}$/i.test(payloadDigest) || payloadDigest !== actualDigest) {
+      throw new ConflictError("DESTINATION_PAYLOAD_DIGEST_MISMATCH");
     }
 
     // The fence comparison and effect write occur synchronously in this
