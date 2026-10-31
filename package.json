@@ -1,12 +1,14 @@
 {
-  "name": "aio-hub-p0-reference-harness",
+  "name": "aio-hub",
   "private": true,
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "test:p0": "node --test tests/p0/*.test.mjs"
+    "test:p0": "node --test tests/p0/*.test.mjs",
+    "test:runtime": "node --test tests/runtime/*.test.mjs",
+    "test:all": "npm run test:p0 && npm run test:runtime"
   },
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   }
 }
