@@ -21,6 +21,8 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
 
       const migration = await readFile(resolve(here, "../../db/migrations/001_coordination_authority.sql"), "utf8");
       await pool.query(migration);
+      const contractMigration = await readFile(resolve(here, "../../db/migrations/002_durable_destination_contract_binding.sql"), "utf8");
+      await pool.query(contractMigration);
       const epoch = randomUUID();
       await pool.query(
         `INSERT INTO coordination_control(singleton,authority_epoch,operational_state)
