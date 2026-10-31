@@ -191,7 +191,7 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
         await pool.query("UPDATE coordination_control SET operational_state='ACTIVE' WHERE singleton=TRUE");
       });
 
-      await t.test("durable approved destination contract is bound and required at dispatch", async () => {
+      await contractTest.test("durable approved destination contract is bound and required at dispatch", async (contractTest) => {
         const contractEpoch = (await pool.query("SELECT authority_epoch FROM coordination_control WHERE singleton=TRUE")).rows[0].authority_epoch;
         const scopeId = `scope-contract-${randomUUID()}`;
         const contractId = randomUUID();
@@ -709,7 +709,7 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
           return {request,accepted};
         };
 
-        await t.test("integrated worker: competing PostgreSQL claims admit one worker and commit after readback", async()=>{
+        await contractTest.test("integrated worker: competing PostgreSQL claims admit one worker and commit after readback", async()=>{
           const {accepted}=await makeWorkerItem("concurrent");
           const [claimA,claimB]=await Promise.all([
             adapter.claimNext("integrated-worker-A",60000),
@@ -746,7 +746,7 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
           });
         });
 
-        await t.test("integrated worker: expired recovery lease takeover fences stale worker and allows new owner to reconcile", async()=>{
+        await contractTest.test("integrated worker: expired recovery lease takeover fences stale worker and allows new owner to reconcile", async()=>{
           const {accepted}=await makeWorkerItem("takeover");
           const claimed=await adapter.claimNext("integrated-worker-stale",60000);
           assert.ok(claimed);
