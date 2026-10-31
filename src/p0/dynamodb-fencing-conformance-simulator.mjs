@@ -213,7 +213,7 @@ export class LocalDestinationConformanceSimulator {
   }
 
   reconcileRestore({ independentAuthorityVerified, priorOwnersInvalidated, authorityEpoch }) {
-    if (this.#recoveryGateOpen || !this.#fences.size && !this.#receipts.size) {
+    if (this.#recoveryGateOpen) {
       throw new ConformanceError("RESTORE_RECOVERY_NOT_PENDING");
     }
     if (!independentAuthorityVerified || !priorOwnersInvalidated ||
