@@ -187,6 +187,7 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
       });
 
       await t.test("durable approved destination contract is bound and required at dispatch", async () => {
+        const contractEpoch = (await pool.query("SELECT authority_epoch FROM coordination_control WHERE singleton=TRUE")).rows[0].authority_epoch;
         const scopeId = `scope-contract-${randomUUID()}`;
         const contractId = randomUUID();
         const contractDocument = {
@@ -227,7 +228,7 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
           [accepted.outboxId]
         );
         const gate = await adapter.lockDispatchForContract({
-          scopeId,authorityEpoch:epoch,fencingGeneration:accepted.fencingGeneration,
+          scopeId,authorityEpoch:contractEpoch,fencingGeneration:accepted.fencingGeneration,
           ownerId:accepted.ownerId,commandId:accepted.commandId,outboxId:accepted.outboxId,
           workerId:"contract-test-worker",contractId,contractVersion:"1",contractSha256:digest
         });
@@ -255,7 +256,7 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
           await revoker.query("BEGIN");
           await revoker.query("SELECT contract_id FROM destination_contracts WHERE contract_id=$1 FOR UPDATE",[contractId]);
           const racingGate = adapter.lockDispatchForContract({
-            scopeId,authorityEpoch:epoch,fencingGeneration:accepted.fencingGeneration,
+            scopeId,authorityEpoch:contractEpoch,fencingGeneration:accepted.fencingGeneration,
             ownerId:accepted.ownerId,commandId:accepted.commandId,outboxId:accepted.outboxId,
             workerId:"contract-test-worker",contractId,contractVersion:"1",contractSha256:digest
           }).then(value=>({status:"authorized",value}),error=>({status:"rejected",error}));
@@ -276,7 +277,7 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
         assert.equal(gateOutcome.error.code,"DISPATCH_DESTINATION_CONTRACT_NOT_APPROVED_OR_BOUND");
         await assert.rejects(
           () => adapter.lockDispatchForContract({
-            scopeId,authorityEpoch:epoch,fencingGeneration:accepted.fencingGeneration,
+            scopeId,authorityEpoch:contractEpoch,fencingGeneration:accepted.fencingGeneration,
             ownerId:accepted.ownerId,commandId:accepted.commandId,outboxId:accepted.outboxId,
             workerId:"contract-test-worker",contractId,contractVersion:"1",contractSha256:digest
           }),
@@ -292,7 +293,7 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
         assert.equal(unknown.retryAllowed,false);
         await assert.rejects(
           () => adapter.lockDispatchForContract({
-            scopeId,authorityEpoch:epoch,fencingGeneration:accepted.fencingGeneration,
+            scopeId,authorityEpoch:contractEpoch,fencingGeneration:accepted.fencingGeneration,
             ownerId:accepted.ownerId,commandId:accepted.commandId,outboxId:accepted.outboxId,
             workerId:"contract-test-worker",contractId,contractVersion:"1",contractSha256:digest
           }),
@@ -377,7 +378,7 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
             [nextAccepted.outboxId]
           );
           const nextGate = await adapter.lockDispatchForContract({
-            scopeId:nextInput.scopeId,authorityEpoch:epoch,
+            scopeId:nextInput.scopeId,authorityEpoch:contractEpoch,
             fencingGeneration:nextAccepted.fencingGeneration,ownerId:nextAccepted.ownerId,
             commandId:nextAccepted.commandId,outboxId:nextAccepted.outboxId,
             workerId:"outcome-test-worker",contractId,contractVersion:"1",contractSha256:digest
@@ -421,7 +422,7 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
           [raceAccepted.outboxId]
         );
         const raceGate = await adapter.lockDispatchForContract({
-          scopeId:raceInput.scopeId,authorityEpoch:epoch,
+          scopeId:raceInput.scopeId,authorityEpoch:contractEpoch,
           fencingGeneration:raceAccepted.fencingGeneration,ownerId:raceAccepted.ownerId,
           commandId:raceAccepted.commandId,outboxId:raceAccepted.outboxId,
           workerId:"revoke-race-worker",contractId,contractVersion:"1",contractSha256:digest
