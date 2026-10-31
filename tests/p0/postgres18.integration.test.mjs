@@ -11,7 +11,7 @@ const databaseUrl = process.env.P0_DATABASE_URL;
 const here = dirname(fileURLToPath(import.meta.url));
 
 test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and concurrency",
-  { skip: !databaseUrl ? "P0_DATABASE_URL not configured; real PostgreSQL integration not run" : false },
+  { skip: !databaseUrl ? "P0_DATABASE_URL not configured; real PostgreSQL integration not run" : false, timeout: 60000 },
   async (t) => {
     const { Pool } = await import("pg");
     const pool = new Pool({ connectionString: databaseUrl, max: 12 });
