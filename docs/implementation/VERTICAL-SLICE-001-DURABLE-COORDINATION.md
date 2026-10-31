@@ -55,7 +55,7 @@ The first adapter review findings were addressed in the branch:
 
 - Expired ACTIVE reservation rows are changed to EXPIRED using PostgreSQL time before a replacement reservation is inserted, avoiding collision with the partial unique index.
 - Lease validity checks now use PostgreSQL `clock_timestamp()`; application-host `Date.now()` is not used for authority decisions.
-- An explicit idempotency key is mandatory. A transaction-scoped PostgreSQL advisory lock serializes retries for the same key.
+- An explicit idempotency key is mandatory. A transaction-scoped PostgreSQL advisory lock serializes retries for the same key. The requested lease duration is persisted as `lease_ms` and included in same-intent comparison.
 - Same-key/same-intent requests return the durable prior command/outbox/reservation identifiers. Same-key/different-intent requests fail with `IDEMPOTENCY_KEY_REUSED_WITH_DIFFERENT_INTENT`.
 - Payload hashing uses canonical key ordering for JSON objects.
 - Contract tests now cover transaction behavior, restore lock, reservation expiry SQL path, same-intent replay, changed-intent rejection, and required authority fields.
