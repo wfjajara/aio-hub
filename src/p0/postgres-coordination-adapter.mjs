@@ -277,7 +277,7 @@ export class PostgresCoordinationAdapter {
                 dc.contract_sha256 AS persisted_contract_sha256,dc.fencing_mode
          FROM outbox o
          JOIN commands c ON c.command_id=o.command_id
-         LEFT JOIN destination_contracts dc ON dc.contract_id=$3
+         JOIN destination_contracts dc ON dc.contract_id=$3
          WHERE o.outbox_id=$1 AND c.command_id=$2
          FOR UPDATE OF o,c
          FOR SHARE OF dc`,
