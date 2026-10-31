@@ -69,3 +69,24 @@ The first adapter review findings were addressed in the branch:
 - The suite includes model/reference and fake-pool contract tests; this successful CI run is not a PostgreSQL 18 integration test and does not establish real database concurrency or recovery behavior.
 - Concurrency, transaction rollback under database faults, process crash recovery, epoch restore/rotation, and destination-side fencing/readback remain unproven.
 - AUD9-01 remains OPEN/P0. No merge, production deployment, or pilot authorization is implied by this remediation pass.
+
+## PostgreSQL 18 integration harness — prepared 2026-10-31
+
+Added `tests/p0/postgres18.integration.test.mjs` with an isolated-database suite covering:
+
+- PostgreSQL major-version gate (18+).
+- Migration application and required table/index readback.
+- Concurrent distinct commands against one scope (only one active reservation may win).
+- Concurrent same-key/same-intent retries converging on one durable command/outbox.
+- Lease expiry, monotonic fencing generation and stale local-token rejection.
+- RESTORE_LOCKED fail-closed behavior.
+- Same idempotency key with changed payload rejection.
+
+Added manually triggered workflow `.github/workflows/postgres18-integration.yml` using an ephemeral PostgreSQL 18 service container. It is deliberately `workflow_dispatch` only; it does not trigger a hosted runner automatically on every push. It installs the test-only `pg` client and runs the full P0 suite with `P0_DATABASE_URL`.
+
+### Execution status
+
+- Integration harness and manual workflow: COMMITTED and source READ-BACK pending.
+- PostgreSQL 18 integration execution: NOT RUN.
+- No hosted runner was started, so no new CI compute usage was initiated by this step.
+- The previously successful 64-test fake-pool/model CI run remains separate evidence and must not be represented as a PostgreSQL integration pass.
