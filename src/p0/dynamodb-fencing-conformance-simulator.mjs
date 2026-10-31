@@ -36,6 +36,10 @@ function canonicalJson(value, ancestors = new Set()) {
       const items = [];
       for (let i = 0; i < value.length; i++) {
         if (!Object.hasOwn(value, i)) throw new ConformanceError("PAYLOAD_NOT_CANONICAL_JSON");
+        const descriptor = Object.getOwnPropertyDescriptor(value, String(i));
+        if (!descriptor?.enumerable || !Object.hasOwn(descriptor, "value")) {
+          throw new ConformanceError("PAYLOAD_NOT_CANONICAL_JSON");
+        }
         items.push(canonicalJson(value[i], ancestors));
       }
       return `[${items.join(",")}]`;
@@ -45,10 +49,11 @@ function canonicalJson(value, ancestors = new Set()) {
     if (prototype !== Object.prototype && prototype !== null) {
       throw new ConformanceError("PAYLOAD_NOT_CANONICAL_JSON");
     }
-    if (Reflect.ownKeys(value).some(key => typeof key === "symbol")) {
+    const ownKeys = Reflect.ownKeys(value);
+    if (ownKeys.some(key => typeof key === "symbol")) {
       throw new ConformanceError("PAYLOAD_NOT_CANONICAL_JSON");
     }
-    const keys = Object.keys(value).sort();
+    const keys = ownKeys.sort();
     for (const key of keys) {
       const descriptor = Object.getOwnPropertyDescriptor(value, key);
       if (!descriptor?.enumerable || !Object.hasOwn(descriptor, "value")) {
