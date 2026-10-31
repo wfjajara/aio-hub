@@ -419,127 +419,70 @@ export class PostgresCoordinationAdapter {
    * verifier. Worker-supplied booleans or evidence digests are never sufficient.
    * Until a provider-specific verifier is configured, this method fails closed.
    */
-  async verifyDispatchOutcome({attemptId,workerId,outcome,evidenceReference}) {
+  async verifyDispatchOutcome({attemptId,workerId,recoveryOwnership,outcome,evidenceReference}) {
     const allowed = new Set(["COMMITTED","NO_EFFECT","PARTIAL","CONFLICT"]);
-    if (!attemptId || !workerId || !allowed.has(outcome) ||
+    const recoveryMode = recoveryOwnership !== undefined && recoveryOwnership !== null;
+    if (!attemptId || (!recoveryMode && !workerId) || !allowed.has(outcome) ||
         typeof evidenceReference !== "string" || !evidenceReference.trim()) {
       throw new TypeError("DISPATCH_OUTCOME_VERIFICATION_INPUT_INVALID");
     }
-    if (!this.evidenceVerifier) {
-      throw new CoordinationBlockedError("AUTHORITATIVE_EVIDENCE_VERIFIER_NOT_CONFIGURED");
+    if (!this.evidenceVerifier) throw new CoordinationBlockedError("AUTHORITATIVE_EVIDENCE_VERIFIER_NOT_CONFIGURED");
+    if (recoveryMode) {
+      const keys=["recoveryId","reconcilerId","generation","authorityEpoch"];
+      if (keys.some(key=>recoveryOwnership[key]===undefined || recoveryOwnership[key]===null)) throw new TypeError("RECOVERY_OWNERSHIP_BINDING_REQUIRED");
+      await this.assertRecoveryOwnershipCurrent({...recoveryOwnership,attemptId});
     }
-
-    // Read immutable attempt context first; do not hold a database transaction
-    // open while calling an external system-of-record verifier.
-    const readClient = await this.pool.connect();
+    const readClient=await this.pool.connect();
     let attempt;
     try {
-      const result = await readClient.query(
-        `SELECT a.attempt_id,a.state,a.worker_id,a.outbox_id,a.destination_id,a.operation,
-                a.idempotency_key,a.payload_sha256,a.contract_id,a.contract_version,
-                a.contract_sha256,a.fencing_generation,a.authority_epoch
-         FROM dispatch_attempts a WHERE a.attempt_id=$1`,
-        [attemptId]
-      );
-      attempt = result.rows[0];
+      const result=await readClient.query("SELECT a.attempt_id,a.state,a.worker_id,a.outbox_id,a.destination_id,a.operation,a.idempotency_key,a.payload_sha256,a.contract_id,a.contract_version,a.contract_sha256,a.fencing_generation,a.authority_epoch FROM dispatch_attempts a WHERE a.attempt_id=$1",[attemptId]);
+      attempt=result.rows[0];
     } finally { readClient.release(); }
-    if (!attempt || attempt.worker_id !== workerId ||
-        !["UNKNOWN","RECONCILING"].includes(attempt.state)) {
-      throw new CoordinationConflictError("DISPATCH_ATTEMPT_NOT_VERIFIABLE");
-    }
-
-    const verified = await this.evidenceVerifier(Object.freeze({
-      attempt:Object.freeze({...attempt}),outcome,evidenceReference
-    }));
-    if (!verified || verified.verified !== true ||
-        typeof verified.authorityId !== "string" || !verified.authorityId.trim() ||
-        verified.reference !== evidenceReference ||
-        typeof verified.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(verified.sha256)) {
+    if (!attempt || (!recoveryMode && attempt.worker_id!==workerId) ||
+        (recoveryMode && attempt.authority_epoch!==recoveryOwnership.authorityEpoch) ||
+        !["UNKNOWN","RECONCILING"].includes(attempt.state)) throw new CoordinationConflictError("DISPATCH_ATTEMPT_NOT_VERIFIABLE");
+    const verified=await this.evidenceVerifier(Object.freeze({attempt:Object.freeze({...attempt}),outcome,evidenceReference,
+      actor:recoveryMode ? Object.freeze({type:"RECONCILER",id:recoveryOwnership.reconcilerId}) : Object.freeze({type:"WORKER",id:workerId})}));
+    if (!verified || verified.verified!==true || typeof verified.authorityId!=="string" || !verified.authorityId.trim() ||
+        verified.reference!==evidenceReference || typeof verified.sha256!=="string" || !/^[a-f0-9]{64}$/.test(verified.sha256)) {
       throw new CoordinationBlockedError("AUTHORITATIVE_EVIDENCE_VERIFICATION_FAILED");
     }
-
-    const client = await this.pool.connect();
+    const client=await this.pool.connect();
     try {
       await client.query("BEGIN");
-      const locked = await client.query(
-        `SELECT state,worker_id,outbox_id,destination_id,operation,idempotency_key,
-                payload_sha256,contract_id,contract_version,contract_sha256,
-                fencing_generation,authority_epoch
-         FROM dispatch_attempts WHERE attempt_id=$1 FOR UPDATE`,
-        [attemptId]
-      );
-      const current = locked.rows[0];
-      const sameAttempt = current && current.worker_id === workerId &&
-        ["UNKNOWN","RECONCILING"].includes(current.state) &&
-        current.outbox_id === attempt.outbox_id &&
-        current.destination_id === attempt.destination_id &&
-        current.operation === attempt.operation &&
-        current.idempotency_key === attempt.idempotency_key &&
-        current.payload_sha256 === attempt.payload_sha256 &&
-        current.contract_id === attempt.contract_id &&
-        current.contract_version === attempt.contract_version &&
-        current.contract_sha256 === attempt.contract_sha256 &&
-        Number(current.fencing_generation) === Number(attempt.fencing_generation) &&
-        current.authority_epoch === attempt.authority_epoch;
+      const locked=await client.query("SELECT state,worker_id,outbox_id,destination_id,operation,idempotency_key,payload_sha256,contract_id,contract_version,contract_sha256,fencing_generation,authority_epoch FROM dispatch_attempts WHERE attempt_id=$1 FOR UPDATE",[attemptId]);
+      const current=locked.rows[0];
+      const sameActor=recoveryMode ? current && current.authority_epoch===recoveryOwnership.authorityEpoch : current && current.worker_id===workerId;
+      const sameAttempt=sameActor && ["UNKNOWN","RECONCILING"].includes(current.state) && current.outbox_id===attempt.outbox_id &&
+        current.destination_id===attempt.destination_id && current.operation===attempt.operation && current.idempotency_key===attempt.idempotency_key &&
+        current.payload_sha256===attempt.payload_sha256 && current.contract_id===attempt.contract_id && current.contract_version===attempt.contract_version &&
+        current.contract_sha256===attempt.contract_sha256 && Number(current.fencing_generation)===Number(attempt.fencing_generation) && current.authority_epoch===attempt.authority_epoch;
       if (!sameAttempt) throw new CoordinationConflictError("DISPATCH_ATTEMPT_CHANGED_DURING_VERIFICATION");
-
-      const contract = await client.query(
-        `SELECT approval_state,version,contract_sha256,contract_document
-         FROM destination_contracts WHERE contract_id=$1 FOR SHARE`,
-        [attempt.contract_id]
-      );
-      const contractRow = contract.rows[0];
-      if (!contractRow || contractRow.approval_state !== "APPROVED" ||
-          contractRow.version !== attempt.contract_version ||
-          contractRow.contract_sha256 !== attempt.contract_sha256) {
-        throw new CoordinationBlockedError("DISPATCH_OUTCOME_CONTRACT_NOT_CURRENT");
+      if (recoveryMode) {
+        const ownership=await client.query("SELECT reconciler_id,generation,authority_epoch,state,(lease_until > clock_timestamp()) AS lease_live FROM dispatch_recovery_ownership WHERE recovery_id=$1 AND attempt_id=$2 FOR UPDATE",[recoveryOwnership.recoveryId,attemptId]);
+        const owner=ownership.rows[0];
+        const control=await client.query("SELECT authority_epoch,operational_state FROM coordination_control WHERE singleton=TRUE FOR SHARE");
+        if (!owner || owner.reconciler_id!==recoveryOwnership.reconcilerId || Number(owner.generation)!==recoveryOwnership.generation ||
+            owner.authority_epoch!==recoveryOwnership.authorityEpoch || owner.state!=="ACTIVE" || owner.lease_live!==true ||
+            control.rowCount!==1 || control.rows[0].authority_epoch!==recoveryOwnership.authorityEpoch || control.rows[0].operational_state!=="ACTIVE") {
+          throw new CoordinationConflictError("RECOVERY_OWNERSHIP_NOT_CURRENT");
+        }
       }
-      const outboxState = outcome === "NO_EFFECT" ? "PENDING" : outcome;
-      if (outcome === "NO_EFFECT" &&
-          contractRow.contract_document?.retryPolicy !== "retry-only-after-confirmed-no-effect") {
-        throw new CoordinationBlockedError("DESTINATION_CONTRACT_RETRY_POLICY_FORBIDS_AUTOMATIC_RETRY");
-      }
-      const updatedAttempt = await client.query(
-        `UPDATE dispatch_attempts SET state=$2,finished_at=clock_timestamp(),
-           provider_reference=$3,outcome_evidence=$4::jsonb
-         WHERE attempt_id=$1 AND state IN ('UNKNOWN','RECONCILING')
-         RETURNING outbox_id`,
-        [attemptId,outcome,verified.providerReference ?? null,
-          JSON.stringify({authorityId:verified.authorityId,reference:verified.reference,
-            sha256:verified.sha256,outcome,verifiedAt:new Date().toISOString()})]
-      );
-      if (updatedAttempt.rowCount !== 1) {
-        throw new CoordinationConflictError("DISPATCH_ATTEMPT_FINALIZATION_RACE");
-      }
-      const outboxUpdate = await client.query(
-        `UPDATE outbox SET state=$2,claim_owner=NULL,claim_until=NULL,
-           next_attempt_at=CASE WHEN $2='PENDING' THEN clock_timestamp() ELSE next_attempt_at END,
-           last_outcome_evidence=$3::jsonb,updated_at=clock_timestamp()
-         WHERE outbox_id=$1 AND state IN ('BLOCKED','RECONCILING','DISPATCHING','CLAIMED')`,
-        [attempt.outbox_id,outboxState,JSON.stringify({state:outcome,
-          attemptId,authorityId:verified.authorityId,reference:verified.reference,
-          sha256:verified.sha256})]
-      );
-      if (outboxUpdate.rowCount !== 1) {
-        throw new CoordinationConflictError("DISPATCH_OUTBOX_NOT_FINALIZABLE");
-      }
-      await client.query(
-        `INSERT INTO execution_events(event_id,correlation_id,event_type,aggregate_type,aggregate_id,
-           authority_epoch,fencing_generation,evidence)
-         VALUES($1,$2,$3,'dispatch_attempt',$4,$5,$6,$7::jsonb)`,
-        [randomUUID(),attemptId,`DISPATCH_ATTEMPT_${outcome}`,attemptId,
-          attempt.authority_epoch,attempt.fencing_generation,
-          JSON.stringify({outboxId:attempt.outbox_id,authorityId:verified.authorityId,
-            reference:verified.reference,sha256:verified.sha256,retryAllowed:outcome==="NO_EFFECT"})]
-      );
+      const contract=await client.query("SELECT approval_state,version,contract_sha256,contract_document FROM destination_contracts WHERE contract_id=$1 FOR SHARE",[attempt.contract_id]);
+      const contractRow=contract.rows[0];
+      if (!contractRow || contractRow.approval_state!=="APPROVED" || contractRow.version!==attempt.contract_version || contractRow.contract_sha256!==attempt.contract_sha256) throw new CoordinationBlockedError("DISPATCH_OUTCOME_CONTRACT_NOT_CURRENT");
+      const outboxState=outcome==="NO_EFFECT" ? "PENDING" : outcome;
+      if (outcome==="NO_EFFECT" && contractRow.contract_document?.retryPolicy!=="retry-only-after-confirmed-no-effect") throw new CoordinationBlockedError("DESTINATION_CONTRACT_RETRY_POLICY_FORBIDS_AUTOMATIC_RETRY");
+      const actor=recoveryMode ? {type:"RECONCILER",id:recoveryOwnership.reconcilerId} : {type:"WORKER",id:workerId};
+      const evidence=JSON.stringify({authorityId:verified.authorityId,reference:verified.reference,sha256:verified.sha256,outcome,verifiedAt:new Date().toISOString(),actor});
+      const updated=await client.query("UPDATE dispatch_attempts SET state=$2,finished_at=clock_timestamp(),provider_reference=$3,outcome_evidence=$4::jsonb WHERE attempt_id=$1 AND state IN ('UNKNOWN','RECONCILING') RETURNING outbox_id",[attemptId,outcome,verified.providerReference ?? null,evidence]);
+      if (updated.rowCount!==1) throw new CoordinationConflictError("DISPATCH_ATTEMPT_FINALIZATION_RACE");
+      const outbox=await client.query("UPDATE outbox SET state=$2,claim_owner=NULL,claim_until=NULL,next_attempt_at=CASE WHEN $2='PENDING' THEN clock_timestamp() ELSE next_attempt_at END,last_outcome_evidence=$3::jsonb,updated_at=clock_timestamp() WHERE outbox_id=$1 AND state IN ('BLOCKED','RECONCILING','DISPATCHING','CLAIMED')",[attempt.outbox_id,outboxState,JSON.stringify({state:outcome,attemptId,authorityId:verified.authorityId,reference:verified.reference,sha256:verified.sha256})]);
+      if (outbox.rowCount!==1) throw new CoordinationConflictError("DISPATCH_OUTBOX_NOT_FINALIZABLE");
+      await client.query("INSERT INTO execution_events(event_id,correlation_id,event_type,aggregate_type,aggregate_id,authority_epoch,fencing_generation,evidence) VALUES($1,$2,$3,'dispatch_attempt',$4,$5,$6,$7::jsonb)",[randomUUID(),attemptId,"DISPATCH_ATTEMPT_"+outcome,attemptId,attempt.authority_epoch,attempt.fencing_generation,JSON.stringify({outboxId:attempt.outbox_id,authorityId:verified.authorityId,reference:verified.reference,sha256:verified.sha256,retryAllowed:outcome==="NO_EFFECT",actor})]);
       await client.query("COMMIT");
-      return Object.freeze({attemptId,outcome,verified:true,authorityId:verified.authorityId,
-        evidenceReference:verified.reference,evidenceSha256:verified.sha256,
-        terminalTransitionApplied:true,retryAllowed:outcome==="NO_EFFECT"});
-    } catch (error) {
-      try { await client.query("ROLLBACK"); } catch {}
-      throw error;
-    } finally { client.release(); }
+      return Object.freeze({attemptId,outcome,verified:true,authorityId:verified.authorityId,evidenceReference:verified.reference,evidenceSha256:verified.sha256,terminalTransitionApplied:true,retryAllowed:outcome==="NO_EFFECT",reconciledBy:recoveryMode ? recoveryOwnership.reconcilerId : null});
+    } catch(error) { try { await client.query("ROLLBACK"); } catch {} throw error; } finally { client.release(); }
   }
 
   async beginDispatchReconciliation({attemptId,workerId,reconciliationReference}) {
