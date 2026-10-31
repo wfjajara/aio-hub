@@ -178,6 +178,18 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
         assert.equal(gate.authorized,true);
         assert.equal(gate.contractId,contractId);
         assert.equal(gate.fencingMode,"NATIVE_FENCING");
+        assert.ok(gate.attemptId);
+        assert.equal(gate.attemptNumber,1);
+        const durableAttempt = await pool.query(
+          "SELECT state,worker_id,contract_id,contract_version,contract_sha256 FROM dispatch_attempts WHERE attempt_id=$1",
+          [gate.attemptId]
+        );
+        assert.equal(durableAttempt.rowCount,1);
+        assert.equal(durableAttempt.rows[0].state,"INTENT");
+        assert.equal(durableAttempt.rows[0].worker_id,"contract-test-worker");
+        assert.equal(durableAttempt.rows[0].contract_id,contractId);
+        assert.equal(durableAttempt.rows[0].contract_version,"1");
+        assert.equal(durableAttempt.rows[0].contract_sha256,digest);
 
         // Hold an uncommitted revocation lock. The dispatch gate must wait for
         // the contract row and then observe the committed revocation.
