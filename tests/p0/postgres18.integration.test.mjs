@@ -177,7 +177,33 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
         assert.equal(gate.contractId,contractId);
         assert.equal(gate.fencingMode,"NATIVE_FENCING");
 
-        await pool.query("UPDATE destination_contracts SET approval_state='REVOKED',revoked_at=clock_timestamp() WHERE contract_id=$1",[contractId]);
+        // Hold an uncommitted revocation lock. The dispatch gate must wait for
+        // the contract row and then observe the committed revocation.
+        const revoker = await pool.connect();
+        let gateOutcome;
+        try {
+          await revoker.query("BEGIN");
+          await revoker.query("SELECT contract_id FROM destination_contracts WHERE contract_id=$1 FOR UPDATE",[contractId]);
+          const racingGate = adapter.lockDispatchForContract({
+            scopeId,authorityEpoch:epoch,fencingGeneration:accepted.fencingGeneration,
+            ownerId:accepted.ownerId,commandId:accepted.commandId,outboxId:accepted.outboxId,
+            workerId:"contract-test-worker",contractId,contractVersion:"1",contractSha256:digest
+          }).then(value=>({status:"authorized",value}),error=>({status:"rejected",error}));
+          const early = await Promise.race([
+            racingGate,
+            new Promise(resolve=>setTimeout(()=>resolve({status:"still-waiting"}),50))
+          ]);
+          assert.equal(early.status,"still-waiting","dispatch gate must wait for the concurrent contract revocation lock");
+          await revoker.query("UPDATE destination_contracts SET approval_state='REVOKED',revoked_at=clock_timestamp() WHERE contract_id=$1",[contractId]);
+          await revoker.query("COMMIT");
+          gateOutcome = await racingGate;
+        } finally {
+          try { await revoker.query("ROLLBACK"); } catch {}
+          revoker.release();
+        }
+        assert.equal(gateOutcome.status,"rejected");
+        assert.ok(gateOutcome.error instanceof CoordinationBlockedError);
+        assert.equal(gateOutcome.error.code,"DISPATCH_DESTINATION_CONTRACT_NOT_APPROVED_OR_BOUND");
         await assert.rejects(
           () => adapter.lockDispatchForContract({
             scopeId,authorityEpoch:epoch,fencingGeneration:accepted.fencingGeneration,
