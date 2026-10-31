@@ -332,7 +332,16 @@ export class PostgresCoordinationAdapter {
     } finally { client.release(); }
   }
 
-  async lockDispatchForAuthority({ scopeId, authorityEpoch, fencingGeneration, ownerId }) {
+  /**
+   * Legacy compatibility guard. It can validate local authority only and must
+   * never grant dispatch permission. Use lockDispatchForContract for the
+   * contract-bound pre-effect gate.
+   */
+  async lockDispatchForAuthority() {
+    throw new CoordinationBlockedError("DISPATCH_CONTRACT_GATE_REQUIRED");
+  }
+
+  async assertAuthorityCurrent({ scopeId, authorityEpoch, fencingGeneration, ownerId }) {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
@@ -355,7 +364,7 @@ export class PostgresCoordinationAdapter {
         throw new CoordinationConflictError("STALE_FENCING_TOKEN_REJECTED");
       }
       await client.query("COMMIT");
-      return true;
+      return Object.freeze({authorityCurrent:true,dispatchAuthorized:false});
     } catch (error) {
       try { await client.query("ROLLBACK"); } catch {}
       throw error;
