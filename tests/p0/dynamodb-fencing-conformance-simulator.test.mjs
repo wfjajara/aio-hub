@@ -173,3 +173,24 @@ test("restore recovery binds all subsequent fence registrations to the approved 
   ready(restored, fence(16, "owner-16", "epoch-6"));
   assert.equal(restored.currentFence("resource-A").authorityEpoch, "epoch-6");
 });
+
+
+test("canonical payload hashing rejects hidden, accessor, and custom array properties", () => {
+  const hidden = {};
+  Object.defineProperty(hidden, "secret", { value: "hidden", enumerable: false });
+  const accessor = {};
+  Object.defineProperty(accessor, "value", {
+    enumerable: true, get() { throw new Error("getter must not execute"); }
+  });
+  const accessorArray = [];
+  Object.defineProperty(accessorArray, "0", {
+    enumerable: true, configurable: true, get() { throw new Error("getter must not execute"); }
+  });
+  accessorArray.length = 1;
+  const customArray = [];
+  customArray["4294967295"] = "not-an-array-index";
+  for (const value of [hidden, accessor, accessorArray, customArray]) {
+    assert.throws(() => digestTestPayload(value),
+      error => error.code === "PAYLOAD_NOT_CANONICAL_JSON");
+  }
+});
