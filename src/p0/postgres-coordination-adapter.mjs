@@ -531,6 +531,30 @@ export class PostgresCoordinationAdapter {
 
 
   /**
+   * Read a persisted attempt and its immutable dispatch intent for a recovery
+   * process. This lookup is independent of the original outbox claim/worker.
+   */
+  async getDispatchAttemptForRecovery({attemptId,authorityEpoch}) {
+    if (!attemptId || !authorityEpoch) throw new TypeError("RECOVERY_ATTEMPT_LOOKUP_INPUT_INVALID");
+    const client=await this.pool.connect();
+    try {
+      const result=await client.query(
+        `SELECT a.attempt_id,a.state,a.worker_id,a.outbox_id,a.destination_id,a.operation,
+                a.idempotency_key,a.payload_sha256,a.contract_id,a.contract_version,a.contract_sha256,
+                a.fencing_generation,a.authority_epoch,o.payload
+         FROM dispatch_attempts a JOIN outbox o ON o.outbox_id=a.outbox_id
+         JOIN coordination_control cc ON cc.singleton=TRUE
+         WHERE a.attempt_id=$1 AND a.authority_epoch=$2 AND cc.authority_epoch=$2
+           AND cc.operational_state='ACTIVE' AND a.state IN ('UNKNOWN','RECONCILING')`,
+        [attemptId,authorityEpoch]
+      );
+      const row=result.rows[0];
+      if (!row) throw new CoordinationConflictError("DISPATCH_ATTEMPT_NOT_RECOVERABLE_OR_EPOCH_NOT_CURRENT");
+      return Object.freeze({...row});
+    } finally { client.release(); }
+  }
+
+  /**
    * Atomically acquires durable recovery ownership. Trusted identity
    * authorization is injected; lease arbitration uses PostgreSQL row locks
    * and database time, not worker clocks.
