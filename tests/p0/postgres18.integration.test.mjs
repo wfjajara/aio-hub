@@ -318,6 +318,78 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
         assert.equal(persistedLifecycle.rows[0].state,"RECONCILING");
         assert.equal(persistedLifecycle.rows[0].outbox_state,"BLOCKED");
         assert.equal(persistedLifecycle.rows[0].last_outcome_evidence.state,"UNKNOWN");
+
+        // Durable recovery ownership: trusted authorizer + PostgreSQL lease arbitration.
+        const recoveryAdapter = new PostgresCoordinationAdapter(pool, {
+          recoveryAuthorizer: async ({reconcilerId,authorizationRef}) => ({
+            authorized: authorizationRef === "isolated-approved-reconciler",
+            authorityId: authorizationRef === "isolated-approved-reconciler"
+              ? "isolated-recovery-authority" : ""
+          })
+        });
+        await assert.rejects(
+          () => recoveryAdapter.acquireRecoveryOwnership({
+            attemptId:gate.attemptId,reconcilerId:"unauthorized-reconciler",
+            authorizationRef:"not-approved",authorityEpoch:contractEpoch,leaseMs:100
+          }),
+          error => error instanceof CoordinationBlockedError &&
+            error.code === "RECONCILER_NOT_AUTHORIZED"
+        );
+        const recoveryLease = await recoveryAdapter.acquireRecoveryOwnership({
+          attemptId:gate.attemptId,reconcilerId:"reconciler-A",
+          authorizationRef:"isolated-approved-reconciler",authorityEpoch:contractEpoch,leaseMs:75
+        });
+        assert.equal(recoveryLease.generation,1);
+        assert.equal(recoveryLease.state,"ACTIVE");
+        assert.equal((await recoveryAdapter.assertRecoveryOwnershipCurrent({
+          recoveryId:recoveryLease.recoveryId,attemptId:gate.attemptId,
+          reconcilerId:"reconciler-A",generation:1,authorityEpoch:contractEpoch
+        })).current,true);
+        await assert.rejects(
+          () => recoveryAdapter.acquireRecoveryOwnership({
+            attemptId:gate.attemptId,reconcilerId:"reconciler-B",
+            authorizationRef:"isolated-approved-reconciler",authorityEpoch:contractEpoch,leaseMs:100
+          }),
+          error => error instanceof CoordinationConflictError &&
+            error.code === "RECOVERY_OWNED_BY_LIVE_RECONCILER"
+        );
+        await new Promise(resolve => setTimeout(resolve,100));
+        const takeover = await recoveryAdapter.acquireRecoveryOwnership({
+          attemptId:gate.attemptId,recoveryId:randomUUID(),reconcilerId:"reconciler-B",
+          authorizationRef:"isolated-approved-reconciler",authorityEpoch:contractEpoch,leaseMs:1000
+        });
+        assert.equal(takeover.generation,2);
+        await assert.rejects(
+          () => recoveryAdapter.assertRecoveryOwnershipCurrent({
+            recoveryId:recoveryLease.recoveryId,attemptId:gate.attemptId,
+            reconcilerId:"reconciler-A",generation:1,authorityEpoch:contractEpoch
+          }),
+          error => error instanceof CoordinationConflictError &&
+            error.code === "RECOVERY_OWNERSHIP_NOT_CURRENT"
+        );
+        await assert.rejects(
+          () => recoveryAdapter.releaseRecoveryOwnership({
+            recoveryId:takeover.recoveryId,attemptId:gate.attemptId,
+            reconcilerId:"reconciler-B",generation:2
+          }),
+          error => error instanceof CoordinationBlockedError &&
+            error.code === "RECOVERY_CANNOT_RELEASE_BEFORE_TERMINAL_OUTCOME"
+        );
+        await pool.query(
+          "UPDATE dispatch_attempts SET state='BLOCKED',finished_at=clock_timestamp() WHERE attempt_id=$1",
+          [gate.attemptId]
+        );
+        const released = await recoveryAdapter.releaseRecoveryOwnership({
+          recoveryId:takeover.recoveryId,attemptId:gate.attemptId,
+          reconcilerId:"reconciler-B",generation:2
+        });
+        assert.equal(released.state,"RELEASED");
+        const ownershipHistory = await pool.query(
+          "SELECT state,generation FROM dispatch_recovery_ownership WHERE attempt_id=$1 ORDER BY generation",
+          [gate.attemptId]
+        );
+        assert.deepEqual(ownershipHistory.rows.map(row=>[row.state,Number(row.generation)]),
+          [["EXPIRED",1],["RELEASED",2]]);
         await assert.rejects(
           () => adapter.verifyDispatchOutcome({
             attemptId:gate.attemptId,workerId:"contract-test-worker",
