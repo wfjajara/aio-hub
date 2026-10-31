@@ -81,7 +81,7 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
         const second = await adapter.acceptAndReserve(input({scopeId,leaseMs:30000}));
         assert.ok(second.fencingGeneration > first.fencingGeneration);
         await assert.rejects(
-          () => adapter.lockDispatchForAuthority({scopeId,authorityEpoch:epoch,
+          () => adapter.assertAuthorityCurrent({scopeId,authorityEpoch:epoch,
             fencingGeneration:first.fencingGeneration,ownerId:first.ownerId}),
           (error) => error instanceof CoordinationConflictError && error.code==="STALE_FENCING_TOKEN_REJECTED"
         );
@@ -89,6 +89,14 @@ test("PostgreSQL 18 integration: migration, atomic reservation, idempotency and 
           "SELECT status FROM reservations WHERE scope_id=$1 ORDER BY fencing_generation",[scopeId]
         );
         assert.deepEqual(statuses.rows.map(x=>x.status),["EXPIRED","ACTIVE"]);
+      });
+
+      await t.test("legacy authority-only API cannot authorize dispatch", async () => {
+        await assert.rejects(
+          () => adapter.lockDispatchForAuthority({}),
+          (error) => error instanceof CoordinationBlockedError &&
+            error.code === "DISPATCH_CONTRACT_GATE_REQUIRED"
+        );
       });
 
       await t.test("restore lock blocks new commands", async () => {
