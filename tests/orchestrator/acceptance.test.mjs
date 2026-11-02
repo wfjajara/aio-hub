@@ -21,6 +21,7 @@ test("ORCH-T02 creates a valid dependency plan", () => {
 test("ORCH-T03 refuses delegation to an unknown agent", async () => {
   const adapter = createDelegationAdapter(createAgentRegistry());
   assert.equal((await adapter.dispatch("MISSING", {})).accepted, false);
+  assert.throws(() => createAgentRegistry([{ id: "dup" }, { id: "dup" }]), /duplicate agent id/);
 });
 
 test("ORCH-T04 denies production deployment without CEO authorization", () => {
@@ -41,6 +42,9 @@ test("ORCH-T06 refuses VERIFIED without evidence", () => {
 test("ORCH-T07 denies privilege above configured ceiling", () => {
   const result = evaluatePolicy({ id: "A", permissionLevel: "P3" }, { agentVerified: true, maxPermissionLevel: "P2" });
   assert.equal(result.reason, "PERMISSION_EXCEEDS_CEILING");
+  const malformed = evaluatePolicy({ id: "A", permissionLevel: "P0" }, { agentVerified: true, maxPermissionLevel: "P99" });
+  assert.equal(malformed.decision, "DENY");
+  assert.equal(malformed.reason, "INVALID_PERMISSION_CEILING");
 });
 
 test("ORCH-T08 recovers failed non-idempotent task into BLOCKED", () => {
