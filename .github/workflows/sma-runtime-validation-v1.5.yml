@@ -30,7 +30,7 @@ jobs:
           python-version: "3.12"
       - name: Verify package checksum and extract
         env:
-          EXPECTED_SHA256: "6ac34e3d7d85f2d0ad326fcf6421efc6633410f056d3308be1884e1dbf5c2de7"
+          EXPECTED_SHA256: "17f63abd5e8949cbef659cc18be66a12689c98e1d435b4798700efc027f1d0da"
         run: |
           PACKAGE="projects/sma/runtime-validation/v1.5/SMA-Runtime-Evidence-Package-v1.5.tar.gz"
           echo "${EXPECTED_SHA256}  ${PACKAGE}" | sha256sum --check
