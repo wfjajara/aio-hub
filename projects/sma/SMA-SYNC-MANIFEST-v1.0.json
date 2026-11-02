@@ -1,0 +1,28 @@
+{
+  "manifest_id": "SMA-GLOBAL-SYNC-2026-11-02-001",
+  "version": "1.0",
+  "source_project": "sma-sistema-materializacao-artefatos",
+  "source_sandbox": "sma-qa-framework-v1",
+  "github_repository": "wfjajara/aio-hub",
+  "github_branch": "sma/global-sync-v1.0",
+  "transport_segments": [
+    "package-chunks/part-000-009.b64",
+    "package-chunks/part-010-019.b64",
+    "package-chunks/part-020-025.b64"
+  ],
+  "encoded_archive_chars": 30620,
+  "decoded_archive_bytes": 22963,
+  "decoded_archive_sha256": "6781bd06c237fd7ef772814aad7c09461b3adca3e2ae3dee52ca5558d943a6f7",
+  "included_source_artifacts": 13,
+  "relationship_release": "SMA-Relationship-Validation-v1.0-CEO-AUTHORIZED-2026-11-01",
+  "relation_count": 50,
+  "code_distribution": {
+    "P": 8,
+    "T": 37,
+    "C": 5
+  },
+  "runtime_functional_status": "PENDING",
+  "global_architecture_status": "DRAFT_PENDING_CEO_RATIFICATION",
+  "branch_policy": "ISOLATED; NO MERGE TO MAIN; NO PRODUCTION RELEASE",
+  "original_source_policy": "PRESERVED; ADDITIVE TRANSPORT COPY"
+}
