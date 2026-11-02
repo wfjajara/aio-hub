@@ -60,7 +60,7 @@ jobs:
           python -m unittest discover -s "$RUNNER_TEMP/sma-runtime/package-v1.5/runtime/tests" -p "test_existing_relationship_runtime.py" -v
       - name: Execute MVP regression tests
         env:
-          PYTHONPATH: ${{ github.workspace }}/sma-qa/global-architecture/releases/SMA-MVP-Vertical-Slice-v1.0-CEO-AUTHORIZED-2026-11-01/source
+          PYTHONPATH: ${{ runner.temp }}/sma-runtime/package-v1.5/mvp_source
         run: |
           python -m unittest discover -s "$RUNNER_TEMP/sma-runtime/package-v1.5/mvp_source/tests" -p "test_mvp.py" -v
           python -m unittest discover -s "$RUNNER_TEMP/sma-runtime/package-v1.5/mvp_source/tests" -p "test_http_api.py" -v
