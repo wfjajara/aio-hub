@@ -1,0 +1,103 @@
+name: SMA Package Integrity
+
+on:
+  push:
+    branches:
+      - sma/continuous-sync-design-v1.0
+    paths:
+      - "projects/sma/SMA-SYNC-MANIFEST-v1.0.json"
+      - "projects/sma/package-chunks/**"
+      - ".github/workflows/sma-package-integrity.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sma-package-integrity-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-package:
+    name: Verify canonical package
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout isolated branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate manifest, transport segments, archive and SHA-256
+        shell: bash
+        run: |
+          python - <<'PY'
+          import base64
+          import hashlib
+          import io
+          import json
+          import tarfile
+          from pathlib import Path, PurePosixPath
+
+          root = Path(".")
+          manifest_path = root / "projects/sma/SMA-SYNC-MANIFEST-v1.0.json"
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+
+          expected_segments = [
+              "projects/sma/package-chunks/part-000-009.b64",
+              "projects/sma/package-chunks/part-010-019.b64",
+              "projects/sma/package-chunks/part-020-025.b64",
+          ]
+          declared_segments = [
+              "projects/sma/" + item
+              for item in manifest["transport_segments"]
+          ]
+          assert declared_segments == expected_segments, (
+              f"Unexpected transport segment order: {declared_segments}"
+          )
+
+          parts = []
+          for path in expected_segments:
+              data = Path(path).read_text(encoding="ascii")
+              assert data and not any(ch.isspace() for ch in data), (
+                  f"Empty or whitespace-corrupted segment: {path}"
+              )
+              parts.append(data)
+
+          encoded = "".join(parts)
+          assert len(encoded) == manifest["encoded_archive_chars"], (
+              f"Encoded character count mismatch: {len(encoded)}"
+          )
+
+          archive = base64.b64decode(encoded, validate=True)
+          assert len(archive) == manifest["decoded_archive_bytes"], (
+              f"Decoded byte count mismatch: {len(archive)}"
+          )
+
+          digest = hashlib.sha256(archive).hexdigest()
+          assert digest == manifest["decoded_archive_sha256"], (
+              f"SHA-256 mismatch: {digest}"
+          )
+
+          with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
+              members = tar.getmembers()
+              assert members, "Archive is empty"
+              for member in members:
+                  name = PurePosixPath(member.name)
+                  assert not name.is_absolute() and ".." not in name.parts, (
+                      f"Unsafe archive path: {member.name}"
+                  )
+                  assert member.isfile() or member.isdir(), (
+                      f"Unsupported archive member type: {member.name}"
+                  )
+
+          print("SMA_PACKAGE_INTEGRITY=PASS")
+          print(f"SEGMENTS={len(parts)}")
+          print(f"ENCODED_CHARS={len(encoded)}")
+          print(f"DECODED_BYTES={len(archive)}")
+          print(f"ARCHIVE_MEMBERS={len(members)}")
+          print(f"SHA256={digest}")
+          PY
