@@ -94,7 +94,9 @@ export function evaluatePolicy(action = {}, context = {}) {
   if (action.external === true && !context.ceoApproval?.actionId) {
     return { decision: "DENY", reason: "EXTERNAL_ACTION_NOT_APPROVED" };
   }
-  const max = PERMISSION_LEVELS[context.maxPermissionLevel ?? "P2"];
+  const maxLevel = context.maxPermissionLevel ?? "P2";
+  const max = PERMISSION_LEVELS[maxLevel];
+  if (max === undefined) return { decision: "DENY", reason: "INVALID_PERMISSION_CEILING" };
   if (level > max) return { decision: "DENY", reason: "PERMISSION_EXCEEDS_CEILING" };
   if (action.destructive === true && context.ceoApproval?.actionId !== action.id) {
     return { decision: "DENY", reason: "DESTRUCTIVE_ACTION_NOT_APPROVED" };
@@ -103,7 +105,12 @@ export function evaluatePolicy(action = {}, context = {}) {
 }
 
 export function createAgentRegistry(entries = []) {
-  const agents = new Map(entries.map(entry => [entry.id, { ...entry }]));
+  const agents = new Map();
+  for (const entry of entries) {
+    if (!entry?.id || typeof entry.id !== "string") throw new Error("agent id is required");
+    if (agents.has(entry.id)) throw new Error(`duplicate agent id: ${entry.id}`);
+    agents.set(entry.id, { ...entry });
+  }
   return Object.freeze({
     get(id) { const item = agents.get(id); return item ? { ...item } : null; },
     canDelegate(id) {
