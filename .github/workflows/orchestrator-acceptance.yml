@@ -1,6 +1,7 @@
 name: Central Orchestrator Acceptance Tests
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - feat/aio-hub-durable-vertical-slice-001
