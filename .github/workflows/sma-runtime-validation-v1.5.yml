@@ -30,13 +30,13 @@ jobs:
           python-version: "3.12"
       - name: Verify package checksum and extract
         env:
-          EXPECTED_SHA256: "17f63abd5e8949cbef659cc18be66a12689c98e1d435b4798700efc027f1d0da"
+          EXPECTED_SHA256: "74a10a536e8178ed503352ec1ad8e95e79027f637031b20bb0c82992ec5e37b3"
         run: |
           PACKAGE="projects/sma/runtime-validation/v1.5/SMA-Runtime-Evidence-Package-v1.5.tar.gz"
           echo "${EXPECTED_SHA256}  ${PACKAGE}" | sha256sum --check
           mkdir -p "$RUNNER_TEMP/sma-runtime"
           tar -xzf "$PACKAGE" -C "$RUNNER_TEMP/sma-runtime"
-      - name: Execute M06 M09 M10 module regression tests
+      - name: Execute M06 M09 and M10 module regression tests
         env:
           PYTHONPATH: ${{ runner.temp }}/sma-runtime/package-v1.5/runtime
         run: |
@@ -48,26 +48,26 @@ jobs:
           python -m unittest discover -s "$RUNNER_TEMP/sma-runtime/package-v1.5/runtime/tests" -p "test_missing_modules.py" -v
       - name: Verify approved matrix and relationship register
         env:
-          SMA_ARCHITECTURE_ROOT: ${{ runner.temp }}/sma-runtime/package-v1.5/architecture/releases
+          SMA_ARCHITECTURE_ROOT: ${{ github.workspace }}/sma-qa/global-architecture/releases
           PYTHONPATH: ${{ runner.temp }}/sma-runtime/package-v1.5/runtime
         run: |
           python -m unittest discover -s "$RUNNER_TEMP/sma-runtime/package-v1.5/runtime/tests" -p "test_matrix_integrity.py" -v
       - name: Execute existing 17 relation runtime tests
         env:
-          PYTHONPATH: ${{ runner.temp }}/sma-runtime/package-v1.5/runtime:${{ runner.temp }}/sma-runtime/package-v1.5/mvp_source
+          PYTHONPATH: ${{ runner.temp }}/sma-runtime/package-v1.5/runtime:${{ github.workspace }}/sma-qa/global-architecture/releases/SMA-MVP-Vertical-Slice-v1.0-CEO-AUTHORIZED-2026-11-01/source
         run: |
           python -m unittest discover -s "$RUNNER_TEMP/sma-runtime/package-v1.5/runtime/tests" -p "test_existing_relationship_runtime.py" -v
       - name: Execute MVP regression tests
         env:
-          PYTHONPATH: ${{ runner.temp }}/sma-runtime/package-v1.5/mvp_source
+          PYTHONPATH: ${{ github.workspace }}/sma-qa/global-architecture/releases/SMA-MVP-Vertical-Slice-v1.0-CEO-AUTHORIZED-2026-11-01/source
         run: |
-          python -m unittest discover -s "$RUNNER_TEMP/sma-runtime/package-v1.5/mvp_source/tests" -p "test_mvp.py" -v
-          python -m unittest discover -s "$RUNNER_TEMP/sma-runtime/package-v1.5/mvp_source/tests" -p "test_http_api.py" -v
+          python -m unittest discover -s "sma-qa/global-architecture/releases/SMA-MVP-Vertical-Slice-v1.0-CEO-AUTHORIZED-2026-11-01/source/tests" -p "test_mvp.py" -v
+          python -m unittest discover -s "sma-qa/global-architecture/releases/SMA-MVP-Vertical-Slice-v1.0-CEO-AUTHORIZED-2026-11-01/source/tests" -p "test_http_api.py" -v
       - name: Execute vertical slice regression tests
         env:
-          PYTHONPATH: ${{ runner.temp }}/sma-runtime/package-v1.5/implementation
+          PYTHONPATH: ${{ github.workspace }}/sma-qa/global-architecture/implementation/SMA-Architecture-Implementation-v1.0
         run: |
-          python -m unittest discover -s "$RUNNER_TEMP/sma-runtime/package-v1.5/mvp_source/tests" -p "test_vertical_slice.py" -v
+          python -m unittest discover -s "sma-qa/global-architecture/releases/SMA-MVP-Vertical-Slice-v1.0-CEO-AUTHORIZED-2026-11-01/source/tests" -p "test_vertical_slice.py" -v
       - name: Verify 50 relation results, readbacks and evidence hashes
         run: |
           python - <<'PY'
