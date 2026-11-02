@@ -1,0 +1,112 @@
+name: SMA Runtime Validation v1.5
+
+on:
+  push:
+    branches:
+      - sma/continuous-sync-design-v1.0
+    paths:
+      - "projects/sma/runtime-validation/v1.5/**"
+      - ".github/workflows/sma-runtime-validation-v1.5.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sma-runtime-validation-v1.5-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  runtime-validation:
+    name: SMA Runtime Validation 50 Relations
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout isolated branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Verify package checksum and extract
+        env:
+          EXPECTED_SHA256: "6ac34e3d7d85f2d0ad326fcf6421efc6633410f056d3308be1884e1dbf5c2de7"
+        run: |
+          PACKAGE="projects/sma/runtime-validation/v1.5/SMA-Runtime-Evidence-Package-v1.5.tar.gz"
+          echo "${EXPECTED_SHA256}  ${PACKAGE}" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/sma-runtime"
+          tar -xzf "$PACKAGE" -C "$RUNNER_TEMP/sma-runtime"
+      - name: Execute M06 M09 M10 module regression tests
+        env:
+          PYTHONPATH: ${{ runner.temp }}/sma-runtime/package-v1.5/runtime
+        run: |
+          python -m unittest discover -s "$RUNNER_TEMP/sma-runtime/package-v1.5/runtime/tests" -p "test_sma_modules.py" -v
+      - name: Execute remaining seven module prerequisites
+        env:
+          PYTHONPATH: ${{ runner.temp }}/sma-runtime/package-v1.5/runtime
+        run: |
+          python -m unittest discover -s "$RUNNER_TEMP/sma-runtime/package-v1.5/runtime/tests" -p "test_missing_modules.py" -v
+      - name: Verify approved matrix and relationship register
+        env:
+          SMA_ARCHITECTURE_ROOT: ${{ runner.temp }}/sma-runtime/package-v1.5/architecture/releases
+          PYTHONPATH: ${{ runner.temp }}/sma-runtime/package-v1.5/runtime
+        run: |
+          python -m unittest discover -s "$RUNNER_TEMP/sma-runtime/package-v1.5/runtime/tests" -p "test_matrix_integrity.py" -v
+      - name: Execute existing 17 relation runtime tests
+        env:
+          PYTHONPATH: ${{ runner.temp }}/sma-runtime/package-v1.5/runtime:${{ runner.temp }}/sma-runtime/package-v1.5/mvp_source
+        run: |
+          python -m unittest discover -s "$RUNNER_TEMP/sma-runtime/package-v1.5/runtime/tests" -p "test_existing_relationship_runtime.py" -v
+      - name: Execute MVP regression tests
+        env:
+          PYTHONPATH: ${{ runner.temp }}/sma-runtime/package-v1.5/mvp_source
+        run: |
+          python -m unittest discover -s "$RUNNER_TEMP/sma-runtime/package-v1.5/mvp_source/tests" -p "test_mvp.py" -v
+          python -m unittest discover -s "$RUNNER_TEMP/sma-runtime/package-v1.5/mvp_source/tests" -p "test_http_api.py" -v
+      - name: Execute vertical slice regression tests
+        env:
+          PYTHONPATH: ${{ runner.temp }}/sma-runtime/package-v1.5/implementation
+        run: |
+          python -m unittest discover -s "$RUNNER_TEMP/sma-runtime/package-v1.5/mvp_source/tests" -p "test_vertical_slice.py" -v
+      - name: Verify 50 relation results, readbacks and evidence hashes
+        run: |
+          python - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          root = Path(os.environ["RUNNER_TEMP"]) / "sma-runtime/package-v1.5"
+          runtime = root / "runtime"
+          evidence = runtime / "evidence"
+          results = json.loads((evidence / "SMA-Relationship-Runtime-Results-v1.5.json").read_text())
+          readback = json.loads((evidence / "independent-readback-v1.5.json").read_text())
+          events = json.loads((evidence / "SMA-Remaining-18-Event-Readback-v1.5.json").read_text())
+          execution = json.loads((evidence / "test-execution-v1.5.json").read_text())
+          manifest = json.loads((evidence / "SMA-Runtime-Validation-Manifest-v1.5.json").read_text())
+          assert len(results["relations"]) == 50
+          assert results["counts"] == {"relations": 50, "NOT_RUN": 0, "PASS": 50, "FAIL": 0, "BLOCKED": 0}
+          assert results["matrix_mutation"] is False
+          assert readback["independent_readback"] == "PASS"
+          assert readback["new_event_readbacks"] == "18/18 PASS"
+          assert readback["independent_m06_audit_readbacks"] == "7/7 PASS"
+          assert len(events["events"]) == 18 and len(events["independent_audit_events"]) == 7
+          assert execution["total_tests"] == 67 and execution["total_passed"] == 67
+          assert execution["total_failures"] == 0 and execution["total_errors"] == 0
+          assert execution["all_process_exit_codes_zero"] is True
+          for suite in execution["suites"]:
+              assert suite["exit_code"] == 0 and suite["result"] == "PASS"
+              log = runtime / suite["log_path"]
+              raw_log = log.read_bytes()
+              assert len(raw_log) == suite["log_bytes"]
+              assert hashlib.sha256(raw_log).hexdigest() == suite["log_sha256"]
+          for item in manifest["files"]:
+              path = runtime / item["path"]
+              raw = path.read_bytes()
+              assert len(raw) == item["bytes"], item["path"]
+              assert hashlib.sha256(raw).hexdigest() == item["sha256"], item["path"]
+          print("SMA_RUNTIME_EVIDENCE=PASS")
+          print("RELATIONS_PASS=50")
+          print("RELATIONS_NOT_RUN=0")
+          print("TESTS_PASS=67")
+          print("NEW_RELATION_READBACKS=18/18")
+          print("INDEPENDENT_M06_AUDITS=7/7")
+          print("MANIFEST_FILES_VERIFIED=" + str(manifest["file_count"]))
+          PY
