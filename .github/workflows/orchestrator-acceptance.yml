@@ -1,0 +1,38 @@
+name: Central Orchestrator Acceptance Tests
+
+on:
+  push:
+    branches:
+      - feat/aio-hub-durable-vertical-slice-001
+    paths:
+      - "src/orchestrator/**"
+      - "tests/orchestrator/**"
+      - "config/orchestrator.example.json"
+      - "package.json"
+      - ".github/workflows/orchestrator-acceptance.yml"
+  pull_request:
+    branches:
+      - feat/aio-hub-durable-vertical-slice-001
+    paths:
+      - "src/orchestrator/**"
+      - "tests/orchestrator/**"
+      - "config/orchestrator.example.json"
+      - "package.json"
+      - ".github/workflows/orchestrator-acceptance.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  orchestrator-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run isolated deterministic acceptance tests
+        run: npm run test:orchestrator
