@@ -1,0 +1,73 @@
+name: SMA Runtime Module Validation
+
+on:
+  push:
+    branches:
+      - sma/continuous-sync-design-v1.0
+    paths:
+      - "projects/sma/runtime-validation/v1.1/**"
+      - ".github/workflows/sma-runtime-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sma-runtime-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  runtime-module-tests:
+    name: SMA Runtime Module Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout isolated branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Extract versioned runtime evidence package
+        run: |
+          mkdir -p "$RUNNER_TEMP/sma-runtime"
+          tar -xzf projects/sma/runtime-validation/v1.1/SMA-Runtime-Evidence-Package-v1.1.tar.gz -C "$RUNNER_TEMP/sma-runtime"
+      - name: Execute M06, M09 and M10 relation tests
+        env:
+          PYTHONPATH: ${{ runner.temp }}/sma-runtime
+        run: |
+          python -m unittest discover \
+            -s "$RUNNER_TEMP/sma-runtime/tests" \
+            -p "test_sma_modules.py" -v
+      - name: Verify 50-relation report and evidence manifest
+        run: |
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          root = Path.home().parent / "unused"
+          import os
+          root = Path(os.environ["RUNNER_TEMP"]) / "sma-runtime"
+          evidence = root / "evidence"
+          results = json.loads((evidence / "SMA-Relationship-Runtime-Results-v1.1.json").read_text())
+          readback = json.loads((evidence / "independent-readback-v1.1.json").read_text())
+          execution = json.loads((evidence / "test-execution.json").read_text())
+          manifest = json.loads((evidence / "SMA-Runtime-Validation-Manifest-v1.1.json").read_text())
+          assert len(results["relations"]) == 50
+          assert results["counts"] == {"relations": 50, "NOT_RUN": 18, "PASS": 32, "FAIL": 0, "BLOCKED": 0}
+          assert results["matrix_mutation"] is False
+          assert readback["independent_readback"] == "PASS"
+          assert readback["module_event_readbacks"] == "15/15 PASS"
+          assert execution["total_tests"] == 52 and execution["total_passed"] == 52
+          assert execution["total_failures"] == 0 and execution["total_errors"] == 0
+          assert all(item["exit_code"] == 0 for item in execution["suites"])
+          for item in manifest["files"]:
+              path = root / item["path"]
+              raw = path.read_bytes()
+              assert len(raw) == item["bytes"], item["path"]
+              assert hashlib.sha256(raw).hexdigest() == item["sha256"], item["path"]
+          print("SMA_RUNTIME_EVIDENCE=PASS")
+          print("RELATIONS_PASS=32")
+          print("RELATIONS_NOT_RUN=18")
+          print("TESTS_PASS=52")
+          print("MANIFEST_FILES_VERIFIED=" + str(manifest["file_count"]))
+          PY
