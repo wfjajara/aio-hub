@@ -13,6 +13,7 @@ function fakeD1() {
         async first() {
           if (this.sql.includes("SELECT cursor FROM sync_accounts")) return { cursor: "cursor-old" };
           if (this.sql.includes("SELECT snapshot_generation")) return { snapshot_generation: 3 };
+          if (this.sql.includes("SELECT s.snapshot_id AS snapshotId")) return { snapshotId: "snap-active", cursor: "checkpoint" };
           if (this.sql.includes("SELECT generation,state FROM sync_snapshots")) return { generation: 4, state: "BUILDING" };
           return null;
         },
@@ -62,6 +63,15 @@ test("snapshot final page tombstones stale rows only in final atomic batch", asy
   });
   const sql = db.batches[0].map((item) => item.sql);
   assert.ok(sql.some((value) => value.includes("seen_generation")));
+  assert.ok(sql.some((value) => value.includes("UPDATE sync_snapshots SET last_cursor")));
   assert.ok(sql.some((value) => value.includes("SET is_deleted=1")));
   assert.ok(sql.some((value) => value.includes("state='COMPLETE'")));
+});
+
+test("active snapshot lookup exposes the last durable cursor checkpoint", async () => {
+  const db = fakeD1();
+  const { manifestStore } = createD1DropboxStores({ db });
+  assert.deepEqual(await manifestStore.getActiveSnapshot("dbid:test"), {
+    snapshotId: "snap-active", cursor: "checkpoint"
+  });
 });
