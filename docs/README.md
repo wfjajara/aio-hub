@@ -21,3 +21,8 @@ The repository preserves versioned project artifacts. Existing approved governan
 - [GI-GOV-001 — Modelo de Governança, Responsabilidades e Alçadas v1.0](governance/GI-GOV-001-MODELO-GOVERNANCA-RESPONSABILIDADES-ALCADAS-v1.0.md) — documentalmente APROVADO; implementação NÃO IMPLEMENTADA / NÃO HOMOLOGADA.
 - [GI-GOV-PACK-001 — Pacote Integrado de Governança e Controle v1.0](governance/GESTAO-INTELIGENTE-GOVERNANCE-PACK-v1.0.md) — aprovado para formalização; estado técnico NÃO IMPLEMENTADO / NÃO HOMOLOGADO.
 - [AIO-DO-GOV-INTEGRATION-001 — Integração da Matriz de Autoridade](governance/AIO-DO-GOV-INTEGRATION-001-INTEGRACAO-MATRIZ-AUTORIDADE-v1.0.md) — integração documental; estado técnico NÃO IMPLEMENTADO / NÃO HOMOLOGADO.
+
+- [GitHub Repository Inventory & Ownership Matrix v1.0](governance/GITHUB-REPOSITORY-INVENTORY-AND-OWNERSHIP-MATRIX-v1.0.md) — accessible inventory and boundaries; deeper audits of AIO Money and AIO Prop remain partial.
+- [Repository Ownership Boundaries v1.0](governance/REPOSITORY-OWNERSHIP-BOUNDARIES-v1.0.md) — boundaries between global governance, Hub and modules.
+- [Global AIO Digital Office Repository Blueprint](../repository-blueprints/aio-digital-office/README.md) — prepared, not provisioned.
+- [Module Repository Template](../repository-blueprints/module-repository-template/README.md) — prepared, not provisioned.
