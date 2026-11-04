@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS sync_snapshots (
   snapshot_id TEXT PRIMARY KEY,
   account_id TEXT NOT NULL,
   generation INTEGER NOT NULL,
+  last_cursor TEXT,
   state TEXT NOT NULL CHECK (state IN ('BUILDING','COMPLETE','ABORTED')),
   started_at TEXT NOT NULL,
   completed_at TEXT,
