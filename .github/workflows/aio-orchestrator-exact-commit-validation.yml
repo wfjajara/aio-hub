@@ -1,0 +1,60 @@
+name: AIO Exact-Commit Orchestrator Validation
+
+on:
+  push:
+    branches:
+      - aio-validation/orchestrator-exact-80049c1
+    paths:
+      - ".github/workflows/aio-orchestrator-exact-commit-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  exact-commit-orchestrator-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TARGET_SHA: 80049c1cd316a4fcec57907760bfc9a6a2a49bcc
+    steps:
+      - name: Checkout exact target source commit
+        uses: actions/checkout@v4
+        with:
+          ref: 80049c1cd316a4fcec57907760bfc9a6a2a49bcc
+          persist-credentials: false
+      - name: Verify exact checked-out source SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          echo "Workflow trigger commit: ${GITHUB_SHA}"
+          echo "Requested source commit: ${TARGET_SHA}"
+          echo "Checked-out source commit: ${ACTUAL_SHA}"
+          test "${ACTUAL_SHA}" = "${TARGET_SHA}"
+          echo "PASS: exact target source commit verified."
+          {
+            echo "## Exact-commit validation"
+            echo "- Workflow trigger commit: `${GITHUB_SHA}`"
+            echo "- Source commit tested: `${ACTUAL_SHA}`"
+            echo "- Checkout equality: PASS"
+          } >> "${GITHUB_STEP_SUMMARY}"
+      - name: Pull isolated Node.js 22 runtime image
+        run: docker pull node:22-bookworm-slim
+      - name: Verify network denial and run orchestrator acceptance tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            --network none \
+            --read-only \
+            --cap-drop ALL \
+            --security-opt no-new-privileges \
+            --pids-limit 128 \
+            --memory 512m \
+            --cpus 1 \
+            --tmpfs /tmp:rw,noexec,nosuid,size=64m \
+            --mount "type=bind,src=${GITHUB_WORKSPACE},dst=/workspace,readonly" \
+            --workdir /workspace \
+            --user 1000:1000 \
+            node:22-bookworm-slim \
+            sh -euc 'node scripts/verify-network-isolation.mjs && npm run test:orchestrator'
