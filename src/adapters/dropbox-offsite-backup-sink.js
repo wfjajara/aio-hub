@@ -40,12 +40,16 @@ async function readErrorBody(response) {
   }
 }
 
-function pageBytes(page) {
+async function pageBytes(page) {
   if (!page || page.format !== "aio-d1-backup-page" || page.schemaVersion !== 1 ||
       typeof page.sessionId !== "string" || typeof page.accountId !== "string" ||
       typeof page.table !== "string" || !Array.isArray(page.records) ||
       typeof page.checksum !== "string" || !/^[a-f0-9]{64}$/.test(page.checksum)) {
     throw new TypeError("Invalid AIO D1 backup page");
+  }
+  const { checksum, ...unsigned } = page;
+  if (await sha256(encoder.encode(JSON.stringify(unsigned))) !== checksum) {
+    throw new Error("BACKUP_CHECKSUM_MISMATCH");
   }
   return encoder.encode(JSON.stringify(page));
 }
@@ -100,7 +104,7 @@ export function createDropboxOffsiteBackupSink({
   return {
     pathFor,
     async uploadPage(page) {
-      const bytes = pageBytes(page);
+      const bytes = await pageBytes(page);
       if (bytes.byteLength > maxPageBytes) throw new Error("OFFSITE_PAGE_TOO_LARGE");
       const checksum = await sha256(bytes);
       const path = pathFor(page);
