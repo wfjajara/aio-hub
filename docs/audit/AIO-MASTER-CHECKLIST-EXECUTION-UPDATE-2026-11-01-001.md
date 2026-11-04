@@ -92,3 +92,47 @@ Ratifications: NOT OBTAINED.
 Independent QA: NOT EXECUTED.
 PR #4: preserve Draft / Open / Unmerged.
 Production / deployment / external effects: NOT AUTHORIZED.
+
+
+ 
+## 9. Addendum — Central Orchestrator workflow evidence recovery (2026-11-03)
+
+The previously unlocated **Central Orchestrator Acceptance Tests** workflow has been found and its full job log retrieved.
+
+| Field | Verified value |
+|---|---|
+| Workflow run | [41372223159](https://github.com/wfjajara/aio-hub/actions/runs/41372223159) |
+| Run number / event | 4 / push |
+| Tested commit | `dab07d89cc926276e7370d5d4a474c840f4203da` |
+| Job ID | `125044922188` |
+| Command | `npm run test:orchestrator` |
+| Result | SUCCESS |
+| Test results | 12 passed, 0 failed, 0 skipped |
+
+All 12 named cases ORCH-T01 through ORCH-T12 report PASS in the decoded log. The current branch head has identical blob SHAs for the tested orchestrator source, acceptance tests, package manifest and workflow file. The 12-test result therefore applies to the same source/test inputs now at the branch head.
+
+Numeric process exit code was not separately printed; code 0 is inferred from the successful test step and job.
+
+### Governance and remaining gates
+
+- CEO interim Engineering/CTO authority is confirmed by the CEO-approved `CEO-ENGINEERING-AUTHORITY-001`; a nonexistent/undesignated CTO signature is not a prerequisite while this interim authority remains effective.
+- Formal PR #4 reviews: none submitted at inspection.
+- Named independent QA reviewer: not identified; independent QA not performed.
+- Runtime network isolation: NOT ENFORCED / NOT VERIFIED.
+- OPS and Security/Risk attributable attestations: NOT OBTAINED.
+- Destination owner and live operation-specific destination proof: NOT OBTAINED.
+- AUD9-01 and AUD9-02: OPEN / P0.
+- PR #4 remains Draft / Open / Unmerged; main remains untouched by this addendum.
+
+Checklist delta:
+- [x] Locate exact Central Orchestrator Acceptance Tests workflow run.
+- [x] Capture run ID, event, tested commit, job ID and workflow result.
+- [x] Fetch full job log and record all 12 test outcomes.
+- [x] Reconcile tested source/test/workflow blob hashes against current branch head.
+- [ ] Enforce and verify process-level runtime network denial.
+- [ ] Obtain attributable OPS and Security/Risk reviews.
+- [ ] Appoint and obtain independent QA review.
+- [ ] Recover and approve authoritative destination owner and operation contract.
+- [ ] Close AUD9-01/AUD9-02 only after complete independent proof and CEO final gate.
+
+**Checkpoint status:** Central Orchestrator acceptance suite = TESTED / PASS (12/12). Overall Orchestrator acceptance = OPEN / NOT VERIFIED. AUD9-01/AUD9-02 remain OPEN/P0. No merge, deployment, production activation, live external effect, paid provisioning or Neon connection occurred.
