@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aio.digital-office/schemas/dropbox-notification.v1.json",
+  "title": "Dropbox webhook notification envelope",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "provider",
+    "accountIds",
+    "receivedAt"
+  ],
+  "properties": {
+    "provider": {
+      "const": "dropbox"
+    },
+    "accountIds": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "receivedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}
