@@ -27,7 +27,7 @@ async function assertPriorTablesComplete(db, sessionId, table) {
   }
 }
 async function getProgress(db, sessionId, table) {
-  return await stmt(db,"SELECT last_key AS lastKey,is_complete AS isComplete FROM sync_recovery_table_progress WHERE session_id=? AND table_name=?",[sessionId,table]).first();
+  return await stmt(db,"SELECT last_key AS lastKey,page_count AS pageCount,is_complete AS isComplete FROM sync_recovery_table_progress WHERE session_id=? AND table_name=?",[sessionId,table]).first();
 }
 function verifyPageEnvelope(page, sessionId) {
   if (!page || page.format !== "aio-d1-backup-page" || page.schemaVersion !== SCHEMA_VERSION || page.sessionId !== sessionId) throw new Error("BACKUP_FORMAT_UNSUPPORTED");
@@ -107,6 +107,7 @@ export function createD1RecoveryStores({ db, clock = () => new Date().toISOStrin
     },
     async acknowledgeExportPage({ sessionId, page }) {
       verifyPageEnvelope(page,sessionId); await verifyChecksum(page);
+      if (!TABLES[page.table]) throw new Error("BACKUP_TABLE_NOT_ALLOWED");
       const session = await stmt(db,"SELECT account_id AS accountId,mode,state FROM sync_recovery_sessions WHERE session_id=?",[sessionId]).first();
       if (!session || session.mode!=="BACKUP" || session.state!=="RUNNING" || session.accountId!==page.accountId) throw new Error("BACKUP_SESSION_NOT_RUNNING");
       await assertPriorTablesComplete(db,sessionId,page.table);
