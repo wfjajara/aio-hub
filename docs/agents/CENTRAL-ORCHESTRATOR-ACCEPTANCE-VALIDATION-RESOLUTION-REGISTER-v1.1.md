@@ -143,3 +143,46 @@ The following files were fetched at both the tested commit and current branch he
 - Destination-owner identity/approval and live destination conformance remain open under AUD9-02.
 
 **Updated disposition:** Central Orchestrator acceptance tests are now **TESTED — PASS (12/12)** for the exact source hashes above. Overall Central Orchestrator acceptance remains **OPEN / NOT VERIFIED** until runtime network isolation and the required independent review/evidence are addressed. AUD9-01 and AUD9-02 remain OPEN / P0.
+
+
+ 
+## 10. Network-isolated re-execution — exact-head CI PASS (2026-11-03)
+
+The runtime network-isolation control was implemented on the feature branch and exercised by GitHub Actions.
+
+- Workflow: **Central Orchestrator Acceptance Tests**
+- Run ID: **41754208336**
+- URL: https://github.com/wfjajara/aio-hub/actions/runs/41754208336
+- Event: `push`
+- Tested commit: `f3cb824e0511ad43e57f74cc0f7f27adad1a809a`
+- Job ID: `126326345438`
+- Workflow/job conclusion: **SUCCESS**
+- Docker runtime image: `node:22-bookworm-slim`
+- Pulled image digest: `sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da`
+
+### Isolation enforcement and positive probe
+
+The acceptance suite now runs inside a Docker container with:
+- `--network none`
+- read-only repository mount and root filesystem
+- all Linux capabilities dropped
+- `no-new-privileges`
+- PID, memory and CPU limits
+- a restricted temporary filesystem
+- non-root UID/GID 1000:1000
+
+The test process executed `scripts/verify-network-isolation.mjs` before the acceptance suite. The retrieved full job log confirms:
+
+- `PASS: test process sees no non-loopback network interface.`
+- `PASS: outbound network probe was blocked (EAI_AGAIN).`
+
+### Acceptance test results in the same isolated container
+
+The same job then executed `npm run test:orchestrator`:
+- ORCH-T01 through ORCH-T12: all PASS
+- TAP summary: **12 tests, 12 passed, 0 failed, 0 skipped**
+- The combined workflow step and job completed SUCCESS; numeric process exit code was not separately printed.
+
+**Updated disposition:** runtime network isolation is now **IMPLEMENTED and TESTED** for this GitHub Actions acceptance job. Central Orchestrator acceptance suite is **TESTED / PASS (12/12) under the verified network-denied container**.
+
+Remaining gates: independent QA review and attributable OPS/Security-Risk reviews; destination owner and real destination conformance remain open. This result does not close AUD9-01 or AUD9-02.
