@@ -67,7 +67,8 @@ test("reconciliation sweep enumerates durable registered accounts", async () => 
 
 test("backup export page is versioned, account-scoped, paginated and checksummed", async () => {
   const db=fakeD1({
-    first:{accountId:"dbid:A",mode:"BACKUP",state:"RUNNING"},
+    first:(sql,values)=>sql.includes("sync_recovery_sessions")?{accountId:"dbid:A",mode:"BACKUP",state:"RUNNING"}:
+      sql.includes("sync_recovery_table_progress") && values[1]==="accounts"?{is_complete:1,last_key:null}:null,
     all:[{file_id:"f1",account_id:"dbid:A"},{file_id:"f2",account_id:"dbid:A"}]
   });
   const {backupStore}=createD1RecoveryStores({db});
@@ -79,6 +80,9 @@ test("backup export page is versioned, account-scoped, paginated and checksummed
   assert.equal(page.hasMore,true);
   const {checksum:actual,...unsigned}=page;
   assert.equal(actual,await checksum(unsigned));
+  const ack=await backupStore.acknowledgeExportPage({sessionId:"backup-1",page});
+  assert.deepEqual(ack,{acknowledged:true,table:"manifest",complete:false});
+  assert.ok(db.runs.some((x)=>x.sql.includes("sync_recovery_table_progress")));
 });
 
 test("restore rejects tampered backup pages before writing", async () => {
@@ -96,12 +100,50 @@ test("restore enforces accounts-first order and writes only allowlisted columns"
   const {restoreStore}=createD1RecoveryStores({db});
   const unsigned={format:"aio-d1-backup-page",schemaVersion:1,sessionId:"restore-1",accountId:"dbid:A",table:"manifest",after:null,nextAfter:"f1",hasMore:false,createdAt:"2026-11-04T12:00:00.000Z",records:[{account_id:"dbid:A",file_id:"f1",metadata_json:"{}",malicious_column:"DROP TABLE sync_accounts"}]};
   const page={...unsigned,checksum:await checksum(unsigned)};
-  await assert.rejects(restoreStore.restorePage({sessionId:"restore-1",page}),/RESTORE_ACCOUNT_ROW_REQUIRED_FIRST/);
+  await assert.rejects(restoreStore.restorePage({sessionId:"restore-1",page}),/RECOVERY_TABLE_ORDER_VIOLATION/);
   assert.equal(db.batches.length,0);
 });
 
 test("backup completion requires all recovery tables", async () => {
   const db=fakeD1();
   const {backupStore}=createD1RecoveryStores({db});
-  await assert.rejects(backupStore.complete({sessionId:"s1",tablesExported:["accounts"]}),/BACKUP_INCOMPLETE/);
+  await assert.rejects(backupStore.complete({sessionId:"s1"}),/BACKUP_INCOMPLETE/);
+});
+
+test("restore records accounts-first progress atomically and rejects untrusted columns", async () => {
+  let accountExists=false;
+  const batches=[];
+  const db={
+    prepare(sql) {
+      return {
+        sql,values:[],
+        bind(...values){this.values=values;return this;},
+        async first(){
+          if(this.sql.includes("sync_recovery_sessions")) return {accountId:"dbid:R",mode:"RESTORE",state:"RUNNING"};
+          if(this.sql.includes("sync_recovery_table_progress") && this.values[1]==="accounts") return accountExists?{is_complete:1,last_key:null}:null;
+          if(this.sql.includes("sync_accounts")) return accountExists?{account_id:"dbid:R"}:null;
+          return null;
+        },
+        async run(){return {success:true,meta:{changes:1}};}
+      };
+    },
+    async batch(statements){
+      batches.push(statements);
+      if(statements.some((x)=>x.sql.includes("INSERT OR REPLACE INTO sync_accounts"))) accountExists=true;
+      return statements.map(()=>({success:true,meta:{changes:1}}));
+    }
+  };
+  const {restoreStore}=createD1RecoveryStores({db});
+  const accountUnsigned={format:"aio-d1-backup-page",schemaVersion:1,sessionId:"restore-1",accountId:"dbid:R",table:"accounts",after:null,nextAfter:null,hasMore:false,createdAt:"2026-11-04T12:00:00.000Z",records:[{account_id:"dbid:R",cursor:"c1",cursor_version:1,snapshot_generation:0,sync_state:"SYNCING",updated_at:"2026-11-04T12:00:00.000Z"}]};
+  const accountPage={...accountUnsigned,checksum:await checksum(accountUnsigned)};
+  const restoredAccount=await restoreStore.restorePage({sessionId:"restore-1",page:accountPage});
+  assert.equal(restoredAccount.complete,true);
+  const manifestUnsigned={format:"aio-d1-backup-page",schemaVersion:1,sessionId:"restore-1",accountId:"dbid:R",table:"manifest",after:null,nextAfter:"f1",hasMore:false,createdAt:"2026-11-04T12:00:00.000Z",records:[{account_id:"dbid:R",file_id:"f1",metadata_json:"{}",malicious_column:"DROP TABLE sync_accounts"}]};
+  const manifestPage={...manifestUnsigned,checksum:await checksum(manifestUnsigned)};
+  const restoredManifest=await restoreStore.restorePage({sessionId:"restore-1",page:manifestPage});
+  assert.equal(restoredManifest.restoredRecords,1);
+  const manifestSql=batches.at(-1).map((x)=>x.sql).join("\\n");
+  assert.ok(manifestSql.includes("INSERT OR REPLACE INTO file_manifest"));
+  assert.ok(!manifestSql.includes("malicious_column"));
+  assert.ok(manifestSql.includes("sync_recovery_table_progress"));
 });
