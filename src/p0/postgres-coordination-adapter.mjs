@@ -518,3 +518,323 @@ export class PostgresCoordinationAdapter {
       await client.query(
         `INSERT INTO execution_events(event_id,correlation_id,event_type,aggregate_type,aggregate_id,evidence)
          VALUES($1,$2,'DISPATCH_RECONCILIATION_STARTED','dispatch_attempt',$3,$4::jsonb)`,
+        [randomUUID(),attemptId,attemptId,JSON.stringify({outboxId:updated.rows[0].outbox_id,
+          attemptNumber:updated.rows[0].attempt_number,reconciliationReference})]
+      );
+      await client.query("COMMIT");
+      return Object.freeze({attemptId,state:"RECONCILING",retryAllowed:false});
+    } catch (error) {
+      try { await client.query("ROLLBACK"); } catch {}
+      throw error;
+    } finally { client.release(); }
+  }
+
+
+  /**
+   * Read a persisted attempt and its immutable dispatch intent for a recovery
+   * process. This lookup is independent of the original outbox claim/worker.
+   */
+  /**
+   * Read-only operational snapshot for the recovery monitor. It exposes counts,
+   * bounded recent metadata and review candidates; it never claims provider truth.
+   */
+  async getRecoveryOperationsSnapshot({limit=25}={}) {
+    if (!Number.isSafeInteger(limit) || limit<1 || limit>100) {
+      throw new TypeError("RECOVERY_MONITOR_LIMIT_INVALID");
+    }
+    const client=await this.pool.connect();
+    let transactionOpen=false;
+    try {
+      await client.query("BEGIN READ ONLY");
+      transactionOpen=true;
+      const result=await client.query(
+        `SELECT cc.authority_epoch,
+          (SELECT COUNT(*)::int FROM dispatch_attempts a WHERE a.authority_epoch=cc.authority_epoch AND a.state='UNKNOWN') AS unknown_attempts,
+          (SELECT COUNT(*)::int FROM dispatch_attempts a WHERE a.authority_epoch=cc.authority_epoch AND a.state='RECONCILING') AS reconciling_attempts,
+          (SELECT COUNT(*)::int FROM dispatch_recovery_ownership ro WHERE ro.authority_epoch=cc.authority_epoch AND ro.state='ACTIVE' AND ro.lease_until>clock_timestamp()) AS active_recovery_leases,
+          (SELECT COUNT(*)::int FROM dispatch_recovery_ownership ro WHERE ro.authority_epoch=cc.authority_epoch AND ro.state='ACTIVE' AND ro.lease_until<=clock_timestamp()) AS expired_recovery_leases,
+          (SELECT COALESCE(MAX(ro.generation),0)::bigint FROM dispatch_recovery_ownership ro WHERE ro.authority_epoch=cc.authority_epoch) AS max_recovery_generation,
+          (SELECT COUNT(*)::int FROM dispatch_attempts a WHERE a.authority_epoch=cc.authority_epoch AND a.state IN ('PARTIAL','CONFLICT','BLOCKED')) AS failed_or_conflicted,
+          (SELECT COUNT(*)::int FROM dispatch_attempts a WHERE a.authority_epoch=cc.authority_epoch AND
+            (a.state IN ('PARTIAL','CONFLICT','BLOCKED') OR
+             (a.state='UNKNOWN' AND NOT EXISTS (SELECT 1 FROM dispatch_recovery_ownership ro
+               WHERE ro.attempt_id=a.attempt_id AND ro.state='ACTIVE' AND ro.lease_until>clock_timestamp())) OR
+             (a.state='RECONCILING' AND NOT EXISTS (SELECT 1 FROM dispatch_recovery_ownership ro
+               WHERE ro.attempt_id=a.attempt_id AND ro.state='ACTIVE' AND ro.lease_until>clock_timestamp())))) AS human_review_count,
+          (SELECT ROUND(AVG(EXTRACT(EPOCH FROM (a.finished_at-a.started_at))*1000))::bigint
+             FROM dispatch_attempts a WHERE a.authority_epoch=cc.authority_epoch AND a.finished_at IS NOT NULL) AS avg_completion_ms,
+          COALESCE((SELECT json_agg(row_to_json(recent)) FROM (
+            SELECT a.attempt_id,a.state,a.destination_id,a.operation,a.started_at,a.finished_at,
+              ROUND(EXTRACT(EPOCH FROM (COALESCE(a.finished_at,clock_timestamp())-a.started_at))*1000)::bigint AS duration_ms,
+              latest.reconciler_id,latest.generation AS recovery_generation,latest.state AS recovery_lease_state,
+              latest.lease_until,
+              (a.state IN ('PARTIAL','CONFLICT','BLOCKED') OR
+               (a.state IN ('UNKNOWN','RECONCILING') AND
+                (latest.state IS DISTINCT FROM 'ACTIVE' OR latest.lease_until<=clock_timestamp()))) AS needs_human_review
+            FROM dispatch_attempts a
+            LEFT JOIN LATERAL (SELECT ro.reconciler_id,ro.generation,ro.state,ro.lease_until
+              FROM dispatch_recovery_ownership ro WHERE ro.attempt_id=a.attempt_id
+              ORDER BY ro.generation DESC LIMIT 1) latest ON TRUE
+            WHERE a.authority_epoch=cc.authority_epoch
+            ORDER BY a.started_at DESC,a.attempt_id ASC LIMIT $1
+          ) recent),'[]'::json) AS recent_attempts
+         FROM coordination_control cc WHERE cc.singleton=TRUE`,
+        [limit]
+      );
+      const row=result.rows[0];
+      if (!row) throw new CoordinationBlockedError("RECOVERY_MONITOR_AUTHORITY_NOT_INITIALIZED");
+      await client.query("COMMIT");
+      transactionOpen=false;
+      return Object.freeze({...row,recent_attempts:Object.freeze(row.recent_attempts??[])});
+    } catch (error) {
+      if (transactionOpen) {
+        try { await client.query("ROLLBACK"); } catch { /* preserve original failure */ }
+      }
+      throw error;
+    } finally { client.release(); }
+  }
+
+  /**
+   * Bounded deterministic discovery only; each candidate must still acquire
+   * its own durable recovery lease before any readback/finalization.
+   */
+  async listRecoverableDispatchAttempts({authorityEpoch,limit=25}) {
+    if (typeof authorityEpoch!=="string" || !authorityEpoch.trim() ||
+        !Number.isSafeInteger(limit) || limit<1 || limit>100) {
+      throw new TypeError("RECOVERY_DISCOVERY_INPUT_INVALID");
+    }
+    const client=await this.pool.connect();
+    try {
+      const result=await client.query(
+        `SELECT a.attempt_id,a.authority_epoch,a.state
+         FROM dispatch_attempts a
+         JOIN coordination_control cc ON cc.singleton=TRUE
+         WHERE a.authority_epoch=$1 AND cc.authority_epoch=$1
+           AND cc.operational_state='ACTIVE'
+           AND a.state IN ('UNKNOWN','RECONCILING')
+         ORDER BY a.attempt_id ASC LIMIT $2`,
+        [authorityEpoch,limit]
+      );
+      return Object.freeze(result.rows.map(row=>Object.freeze({...row})));
+    } finally { client.release(); }
+  }
+
+  async getDispatchAttemptForRecovery({attemptId,authorityEpoch}) {
+    if (!attemptId || !authorityEpoch) throw new TypeError("RECOVERY_ATTEMPT_LOOKUP_INPUT_INVALID");
+    const client=await this.pool.connect();
+    try {
+      const result=await client.query(
+        `SELECT a.attempt_id,a.state,a.worker_id,a.outbox_id,a.destination_id,a.operation,
+                a.idempotency_key,a.payload_sha256,a.contract_id,a.contract_version,a.contract_sha256,
+                a.fencing_generation,a.authority_epoch,o.payload
+         FROM dispatch_attempts a JOIN outbox o ON o.outbox_id=a.outbox_id
+         JOIN coordination_control cc ON cc.singleton=TRUE
+         WHERE a.attempt_id=$1 AND a.authority_epoch=$2 AND cc.authority_epoch=$2
+           AND cc.operational_state='ACTIVE' AND a.state IN ('UNKNOWN','RECONCILING')`,
+        [attemptId,authorityEpoch]
+      );
+      const row=result.rows[0];
+      if (!row) throw new CoordinationConflictError("DISPATCH_ATTEMPT_NOT_RECOVERABLE_OR_EPOCH_NOT_CURRENT");
+      return Object.freeze({...row});
+    } finally { client.release(); }
+  }
+
+  /**
+   * Atomically acquires durable recovery ownership. Trusted identity
+   * authorization is injected; lease arbitration uses PostgreSQL row locks
+   * and database time, not worker clocks.
+   */
+  async acquireRecoveryOwnership({attemptId,recoveryId=randomUUID(),reconcilerId,
+    authorizationRef,authorityEpoch,leaseMs}) {
+    if (!attemptId || !recoveryId || !reconcilerId || !authorizationRef ||
+        !authorityEpoch || !Number.isSafeInteger(leaseMs) || leaseMs <= 0) {
+      throw new TypeError("RECOVERY_OWNERSHIP_INPUT_INVALID");
+    }
+    if (!this.recoveryAuthorizer) throw new CoordinationBlockedError("RECOVERY_AUTHORIZER_NOT_CONFIGURED");
+    const authorization = await this.recoveryAuthorizer(Object.freeze({
+      reconcilerId,authorizationRef,attemptId,authorityEpoch
+    }));
+    if (!authorization || authorization.authorized !== true ||
+        typeof authorization.authorityId !== "string" || !authorization.authorityId.trim()) {
+      throw new CoordinationBlockedError("RECONCILER_NOT_AUTHORIZED");
+    }
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const control = await client.query(
+        "SELECT authority_epoch,operational_state FROM coordination_control WHERE singleton=TRUE FOR SHARE"
+      );
+      if (control.rowCount !== 1 || control.rows[0].operational_state !== "ACTIVE" ||
+          control.rows[0].authority_epoch !== authorityEpoch) {
+        throw new CoordinationBlockedError("RECOVERY_AUTHORITY_NOT_CURRENT");
+      }
+      const attemptResult = await client.query(
+        "SELECT attempt_id,state,authority_epoch FROM dispatch_attempts WHERE attempt_id=$1 FOR UPDATE",
+        [attemptId]
+      );
+      const attempt = attemptResult.rows[0];
+      if (!attempt || !["INTENT","UNKNOWN","RECONCILING"].includes(attempt.state)) {
+        throw new CoordinationConflictError("DISPATCH_ATTEMPT_NOT_RECOVERABLE");
+      }
+      if (attempt.authority_epoch !== authorityEpoch) {
+        throw new CoordinationBlockedError("RECOVERY_ATTEMPT_EPOCH_MISMATCH");
+      }
+      const active = await client.query(
+        "SELECT recovery_id,reconciler_id,generation,lease_until," +
+        "(lease_until > clock_timestamp()) AS lease_live " +
+        "FROM dispatch_recovery_ownership WHERE attempt_id=$1 AND state='ACTIVE' FOR UPDATE",
+        [attemptId]
+      );
+      let generation = 1;
+      if (active.rowCount) {
+        const current = active.rows[0];
+        if (current.lease_live) {
+          throw new CoordinationConflictError(current.reconciler_id === reconcilerId
+            ? "RECOVERY_OWNERSHIP_ALREADY_HELD" : "RECOVERY_OWNED_BY_LIVE_RECONCILER");
+        }
+        await client.query(
+          "UPDATE dispatch_recovery_ownership SET state='EXPIRED',lease_until=NULL," +
+          "released_at=clock_timestamp(),updated_at=clock_timestamp() WHERE recovery_id=$1 AND state='ACTIVE'",
+          [current.recovery_id]
+        );
+        generation = Number(current.generation) + 1;
+      } else {
+        const prior = await client.query(
+          "SELECT COALESCE(MAX(generation),0)::bigint AS generation " +
+          "FROM dispatch_recovery_ownership WHERE attempt_id=$1",
+          [attemptId]
+        );
+        generation = Number(prior.rows[0].generation) + 1;
+      }
+      if (!Number.isSafeInteger(generation) || generation <= 0) {
+        throw new CoordinationBlockedError("RECOVERY_GENERATION_INVALID");
+      }
+      await client.query(
+        "INSERT INTO dispatch_recovery_ownership(" +
+        "recovery_id,attempt_id,reconciler_id,authorization_ref,authority_epoch,generation,state,lease_until) " +
+        "VALUES($1,$2,$3,$4,$5,$6,'ACTIVE',clock_timestamp()+($7::bigint * interval '1 millisecond'))",
+        [recoveryId,attemptId,reconcilerId,authorizationRef,authorityEpoch,generation,leaseMs]
+      );
+      await client.query(
+        "UPDATE dispatch_attempts SET state='RECONCILING' " +
+        "WHERE attempt_id=$1 AND state IN ('INTENT','UNKNOWN','RECONCILING')",
+        [attemptId]
+      );
+      await client.query(
+        "INSERT INTO execution_events(event_id,correlation_id,event_type,aggregate_type,aggregate_id," +
+        "authority_epoch,evidence) VALUES($1,$2,'DISPATCH_RECOVERY_OWNERSHIP_ACQUIRED'," +
+        "'dispatch_attempt',$3,$4,$5::jsonb)",
+        [randomUUID(),attemptId,attemptId,authorityEpoch,
+          JSON.stringify({recoveryId,reconcilerId,generation,authorizationRef,authorityId:authorization.authorityId})]
+      );
+      const lease = await client.query(
+        "SELECT lease_until FROM dispatch_recovery_ownership WHERE recovery_id=$1",[recoveryId]
+      );
+      await client.query("COMMIT");
+      return Object.freeze({recoveryId,attemptId,reconcilerId,authorityEpoch,
+        generation,leaseUntil:lease.rows[0].lease_until,state:"ACTIVE",authorized:true});
+    } catch (error) {
+      try { await client.query("ROLLBACK"); } catch {}
+      throw error;
+    } finally { client.release(); }
+  }
+
+  /** Checks lease, attempt state and authority epoch against PostgreSQL time. */
+  async assertRecoveryOwnershipCurrent({recoveryId,attemptId,reconcilerId,generation,authorityEpoch}) {
+    const client = await this.pool.connect();
+    try {
+      const result = await client.query(
+        "SELECT ro.attempt_id,ro.reconciler_id,ro.generation,ro.authority_epoch,ro.state," +
+        "(ro.lease_until > clock_timestamp()) AS lease_live,a.state AS attempt_state," +
+        "cc.authority_epoch AS current_epoch,cc.operational_state " +
+        "FROM dispatch_recovery_ownership ro JOIN dispatch_attempts a ON a.attempt_id=ro.attempt_id " +
+        "JOIN coordination_control cc ON cc.singleton=TRUE WHERE ro.recovery_id=$1",
+        [recoveryId]
+      );
+      const row=result.rows[0];
+      if (!row || row.attempt_id!==attemptId || row.reconciler_id!==reconcilerId ||
+          Number(row.generation)!==generation || row.authority_epoch!==authorityEpoch ||
+          row.state!=="ACTIVE" || row.lease_live!==true || row.attempt_state!=="RECONCILING" ||
+          row.current_epoch!==authorityEpoch || row.operational_state!=="ACTIVE") {
+        throw new CoordinationConflictError("RECOVERY_OWNERSHIP_NOT_CURRENT");
+      }
+      return Object.freeze({current:true,recoveryId,attemptId,reconcilerId,generation,authorityEpoch});
+    } finally { client.release(); }
+  }
+
+  /** Release is permitted only after the attempt has a terminal outcome. */
+  async releaseRecoveryOwnership({recoveryId,attemptId,reconcilerId,generation}) {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const result=await client.query(
+        "SELECT ro.state,ro.reconciler_id,ro.generation,a.state AS attempt_state " +
+        "FROM dispatch_recovery_ownership ro JOIN dispatch_attempts a ON a.attempt_id=ro.attempt_id " +
+        "WHERE ro.recovery_id=$1 AND ro.attempt_id=$2 FOR UPDATE OF ro,a",
+        [recoveryId,attemptId]
+      );
+      const row=result.rows[0];
+      if (!row || row.state!=="ACTIVE" || row.reconciler_id!==reconcilerId ||
+          Number(row.generation)!==generation) {
+        throw new CoordinationConflictError("RECOVERY_OWNERSHIP_NOT_CURRENT");
+      }
+      if (!["COMMITTED","NO_EFFECT","PARTIAL","CONFLICT","BLOCKED"].includes(row.attempt_state)) {
+        throw new CoordinationBlockedError("RECOVERY_CANNOT_RELEASE_BEFORE_TERMINAL_OUTCOME");
+      }
+      await client.query(
+        "UPDATE dispatch_recovery_ownership SET state='RELEASED',lease_until=NULL," +
+        "released_at=clock_timestamp(),updated_at=clock_timestamp() WHERE recovery_id=$1",
+        [recoveryId]
+      );
+      await client.query(
+        "INSERT INTO execution_events(event_id,correlation_id,event_type,aggregate_type,aggregate_id,evidence) " +
+        "VALUES($1,$2,'DISPATCH_RECOVERY_OWNERSHIP_RELEASED','dispatch_attempt',$3,$4::jsonb)",
+        [randomUUID(),attemptId,attemptId,JSON.stringify({recoveryId,reconcilerId,generation})]
+      );
+      await client.query("COMMIT");
+      return Object.freeze({recoveryId,state:"RELEASED"});
+    } catch(error) {
+      try { await client.query("ROLLBACK"); } catch {}
+      throw error;
+    } finally { client.release(); }
+  }
+
+  /**
+   * Legacy compatibility guard. It can validate local authority only and must
+   * never grant dispatch permission. Use lockDispatchForContract for the
+   * contract-bound pre-effect gate.
+   */
+  async lockDispatchForAuthority() {
+    throw new CoordinationBlockedError("DISPATCH_CONTRACT_GATE_REQUIRED");
+  }
+
+  async assertAuthorityCurrent({ scopeId, authorityEpoch, fencingGeneration, ownerId }) {
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const control = await client.query(
+        "SELECT authority_epoch,operational_state FROM coordination_control WHERE singleton=TRUE FOR SHARE"
+      );
+      if (control.rowCount !== 1 || control.rows[0].operational_state !== "ACTIVE" ||
+          control.rows[0].authority_epoch !== authorityEpoch) {
+        throw new CoordinationBlockedError("DISPATCH_AUTHORITY_NOT_CURRENT");
+      }
+      const scope = await client.query(
+        `SELECT current_owner_id,fencing_generation,authority_epoch,
+                (lease_until > clock_timestamp()) AS lease_live
+         FROM coordination_scopes WHERE scope_id=$1 FOR UPDATE`,
+        [scopeId]
+      );
+      const row = scope.rows[0];
+      if (!row || row.current_owner_id !== ownerId || row.authority_epoch !== authorityEpoch ||
+          Number(row.fencing_generation) !== fencingGeneration || row.lease_live !== true) {
+        throw new CoordinationConflictError("STALE_FENCING_TOKEN_REJECTED");
+      }
+      await client.query("COMMIT");
+      return Object.freeze({authorityCurrent:true,dispatchAuthorized:false});
+    } catch (error) {
+      try { await client.query("ROLLBACK"); } catch {}
+      throw error;
+    } finally { client.release(); }
+  }
+}
