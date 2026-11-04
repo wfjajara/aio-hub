@@ -1,0 +1,46 @@
+# AIO Digital Office — D1 Durable Storage Layer v0.1
+
+**Status:** CODE IMPLEMENTED; CI EXECUTION PENDING; NO LIVE D1 DATABASE OR CLOUDFLARE ACCOUNT CONNECTED.  
+**Branch:** `feat/dropbox-sync-engine-readonly-v0.1`  
+**PR:** https://github.com/wfjajara/aio-hub/pull/7  
+**Policy:** Cloudflare Free-only; no paid plan, no Neon, no production activation.
+
+## Implemented artifacts
+
+- `migrations/0001_dropbox_sync.sql`: D1 schema for per-account cursors/state, file manifest, idempotency ledger, account leases, snapshot generations, and append-only audit events.
+- `src/adapters/d1-dropbox-stores.js`: Cloudflare D1 binding adapter exposing cursor store, manifest store, and per-account lease.
+- `src/dropbox/cursor-worker.js`: cursor-reset recovery stages all recursive snapshot pages. Stale manifest entries are tombstoned only in the final snapshot page transaction; a partial snapshot cannot trigger tombstones.
+- `test/d1-dropbox-stores.test.js`: adapter contract tests for D1 batch composition, validation-before-write, and final-page-only snapshot tombstoning.
+- `test/cursor-reset-snapshot.test.js`: multi-page reset recovery test proving the finalization boundary.
+
+## Integrity model
+
+1. Each change page is committed with its manifest mutations, idempotency keys, cursor advancement, and audit event in one D1 `batch()` call. Cloudflare D1 batch provides transactional execution; a failed statement rejects the page commit.
+2. Per-account leases use a conditional upsert and an unguessable lease token; release is token-scoped.
+3. A cursor reset opens a new snapshot generation. Every page updates `seen_generation` and advances the snapshot cursor. Only the final page atomically tombstones older unseen manifest rows and marks the snapshot complete.
+4. The Queue remains transport only. D1 is the intended durable state store.
+5. No in-memory fallback is introduced.
+
+## Boundaries and remaining verification
+
+- Tests use a fake D1 binding and validate adapter contracts; they do **not** prove a real Cloudflare D1 transaction, SQLite dialect compatibility in the deployed runtime, or live quota behavior.
+- Migration has not been applied to any Cloudflare database.
+- No Cloudflare account, D1 database, Queue, secrets, or webhook was provisioned or connected.
+- Lease expiry is a bounded lock, not a distributed fencing guarantee for arbitrary external side effects. Current sync writes are confined to D1; future external side effects require fencing/idempotency at the destination.
+- Backup/export, restore, queue-expiry replay, and offsite recovery remain unimplemented gates.
+- Token refresh/OAuth, Dropbox sandbox integration, operational quota measurement, independent security review, CTO/security ratification, merge, and production activation remain blocked.
+
+## Required verification before live use
+
+- Apply migration only after explicit resource/account authorization and read back schema.
+- Run integration tests against a real Free D1 database, including concurrent lock contention and forced failure between batch statements.
+- Test reset snapshots across multiple pages and injected failures; verify no partial snapshot tombstones.
+- Implement and test D1 export/restore and reconciliation independent of Queue retention.
+- Verify quotas and workload headroom on Free tier.
+- Obtain independent review and explicit CEO approval before merge or live activation.
+
+## Test command
+
+```sh
+npm test
+```
