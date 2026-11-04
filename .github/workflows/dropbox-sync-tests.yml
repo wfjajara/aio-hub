@@ -1,0 +1,32 @@
+name: Dropbox Sync Engine Tests
+
+on:
+  push:
+    branches:
+      - feat/dropbox-sync-engine-readonly-v0.1
+  pull_request:
+    paths:
+      - "api/dropbox/**"
+      - "src/dropbox/**"
+      - "src/adapters/**"
+      - "test/**"
+      - "schemas/**"
+      - "package.json"
+      - ".github/workflows/dropbox-sync-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run offline unit tests
+        run: npm test
