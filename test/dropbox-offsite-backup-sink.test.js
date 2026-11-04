@@ -119,6 +119,16 @@ test("requires explicit safe root path and access token", () => {
   assert.throws(() => createDropboxOffsiteBackupSink({ accessToken: "token", rootPath: "/AIO/../unsafe" }), /invalid path/);
 });
 
+
+test("readPage downloads and validates the backup-page checksum", async () => {
+  const fake = fakeDropbox();
+  const sink = createDropboxOffsiteBackupSink({ accessToken: "token", rootPath: "/AIO-Backups", fetchImpl: fake.fetchImpl });
+  const page = await makePage();
+  const stored = await sink.uploadPage(page);
+  const restored = await sink.readPage(stored.path);
+  assert.deepEqual(restored, page);
+});
+
 test("backup read rejects paths outside configured root and validates page checksum", async () => {
   const fake = fakeDropbox();
   const sink = createDropboxOffsiteBackupSink({ accessToken: "token", rootPath: "/AIO-Backups", fetchImpl: fake.fetchImpl });
