@@ -24,7 +24,8 @@ test("SEC-REV-001 PostgreSQL generation/revocation linearization", {
       "002_durable_destination_contract_binding.sql",
       "003_durable_dispatch_attempt_ledger.sql",
       "004_durable_recovery_ownership.sql",
-      "005_sec_rev_001_authorization_generation.sql"
+      "005_sec_rev_001_authorization_generation.sql",
+      "006_sec_rev_001_fail_closed_admission.sql"
     ]) {
       await pool.query(await readFile(resolve(here, "../../db/migrations", name), "utf8"));
     }
@@ -69,6 +70,37 @@ test("SEC-REV-001 PostgreSQL generation/revocation linearization", {
       assert.equal(revoked.authorizationGeneration,2);
       const effects=await pool.query("SELECT count(*)::int AS n FROM destination_effect_admissions WHERE attempt_id=$1",[f.attempt]);
       assert.equal(effects.rows[0].n,1);
+    });
+
+    await t.test("NULL generation is structurally forbidden and admission rejects invalid attempt state", async () => {
+      const f=await fixture();
+      const column=await pool.query("SELECT is_nullable FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='dispatch_attempts' AND column_name='authorization_generation'");
+      assert.equal(column.rows[0]?.is_nullable,"NO");
+      await pool.query("UPDATE dispatch_attempts SET state='UNKNOWN' WHERE attempt_id=$1",[f.attempt]);
+      await assert.rejects(
+        () => admitDestinationEffect(pool,{attemptId:f.attempt,contractId:f.contract,contractVersion:"1",contractSha256:f.digest,authorizationGeneration:1}),
+        /DISPATCH_PERMIT_BINDING_MISMATCH/
+      );
+    });
+
+    await t.test("admission rejects attempt destination or operation mismatches", async () => {
+      const f=await fixture();
+      await pool.query("UPDATE dispatch_attempts SET destination_id='wrong-destination' WHERE attempt_id=$1",[f.attempt]);
+      await assert.rejects(
+        () => admitDestinationEffect(pool,{attemptId:f.attempt,contractId:f.contract,contractVersion:"1",contractSha256:f.digest,authorizationGeneration:1}),
+        /DISPATCH_PERMIT_BINDING_MISMATCH/
+      );
+    });
+
+    await t.test("revocation appends immutable generation transition evidence", async () => {
+      const f=await fixture();
+      const revoked=await revokeDestinationContract(pool,{contractId:f.contract,expectedGeneration:1,changeReference:"test-append-only-audit"});
+      assert.equal(revoked.authorizationGeneration,2);
+      const events=await pool.query("SELECT previous_generation,new_generation,change_reference FROM destination_contract_revocation_events WHERE contract_id=$1",[f.contract]);
+      assert.equal(events.rowCount,1);
+      assert.equal(Number(events.rows[0].previous_generation),1);
+      assert.equal(Number(events.rows[0].new_generation),2);
+      assert.equal(events.rows[0].change_reference,"test-append-only-audit");
     });
   } finally { await pool.end(); }
 });
