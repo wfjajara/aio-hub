@@ -1,13 +1,13 @@
 # AIO Digital Office — D1 Durable Storage Layer v0.1
 
-**Status:** CODE IMPLEMENTED; CI VERIFIED 35/35; NO LIVE D1 DATABASE OR CLOUDFLARE ACCOUNT CONNECTED.  
+**Status:** CODE IMPLEMENTED; CI VERIFIED 37/37; NO LIVE D1 DATABASE OR CLOUDFLARE ACCOUNT CONNECTED.  
 **Branch:** `feat/dropbox-sync-engine-readonly-v0.1`  
 **PR:** https://github.com/wfjajara/aio-hub/pull/7  
 **Policy:** Cloudflare Free-only; no paid plan, no Neon, no production activation.
 
 ## Implemented artifacts
 
-- `migrations/0001_dropbox_sync.sql`: D1 schema for per-account cursors/state, file manifest, idempotency ledger, account leases, snapshot generations, and append-only audit events.
+- `migrations/0001_dropbox_sync.sql`: D1 schema for per-account cursors/state, file manifest, idempotency ledger, account leases, snapshot generations/checkpoints, and append-only audit events.
 - `src/adapters/d1-dropbox-stores.js`: Cloudflare D1 binding adapter exposing cursor store, manifest store, and per-account lease.
 - `src/dropbox/cursor-worker.js`: cursor-reset recovery stages all recursive snapshot pages. Stale manifest entries are tombstoned only in the final snapshot page transaction; a partial snapshot cannot trigger tombstones.
 - `test/d1-dropbox-stores.test.js`: adapter contract tests for D1 batch composition, validation-before-write, and final-page-only snapshot tombstoning.
@@ -15,15 +15,15 @@
 
 ## Test evidence
 
-- GitHub Actions run **41932139435** (#42), job `unit-tests` SUCCESS; log readback: **35 passed, 0 failed, 0 skipped** on Node 20.
-- The earlier run exposed a faulty multi-page reset test fixture; it was corrected before this successful run.
+- GitHub Actions run **41932670370** (#54), job `unit-tests` SUCCESS; log readback: **37 passed, 0 failed, 0 skipped** on Node 20.
+- Additional coverage proves an interrupted reset snapshot resumes from its last durable cursor checkpoint. The prior test-compatibility failure was corrected before this successful run.
 - These are offline contract/unit tests using a fake D1 binding, not a live D1 integration test.
 
 ## Integrity model
 
 1. Each change page is committed with its manifest mutations, idempotency keys, cursor advancement, and audit event in one D1 `batch()` call. Cloudflare D1 batch provides transactional execution; a failed statement rejects the page commit.
 2. Per-account leases use a conditional upsert and an unguessable lease token; release is token-scoped.
-3. A cursor reset opens a new snapshot generation. Every page updates `seen_generation` and advances the snapshot cursor. Only the final page atomically tombstones older unseen manifest rows and marks the snapshot complete.
+3. A cursor reset opens a new snapshot generation. Every page updates `seen_generation` and persists `last_cursor` in the snapshot row together with manifest changes and the account cursor. An interrupted snapshot resumes from that checkpoint; a newly reset checkpoint aborts the stale generation and starts a new one. Only the final page atomically tombstones older unseen manifest rows and marks the snapshot complete.
 4. The Queue remains transport only. D1 is the intended durable state store.
 5. No in-memory fallback is introduced.
 
