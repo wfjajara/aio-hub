@@ -1,6 +1,6 @@
 # AIO Digital Office — Dropbox Sync Engine v0.1
 
-**Status:** ISOLATED CODE SCAFFOLD; Cloudflare Worker receiver implemented in source; CI validation pending; NOT CONNECTED; NOT DEPLOYED.  
+**Status:** ISOLATED CODE SCAFFOLD; Cloudflare Worker receiver IMPLEMENTED and CI TESTED 30/30; NOT CONNECTED; NOT DEPLOYED.  
 **Branch:** feat/dropbox-sync-engine-readonly-v0.1  
 **Draft PR:** https://github.com/wfjajara/aio-hub/pull/7  
 **Mode:** read-only-first; no Neon; no production credentials.
@@ -23,7 +23,7 @@
 
 - Previous baseline: 19 tests passed, 0 failed, 0 skipped (local Node 22.16.0 and GitHub Actions run 41930912024).
 - New Cloudflare Worker test file adds 11 cases: challenge, missing challenge, method rejection, fail-closed configuration, valid HMAC and deduplication, invalid HMAC, malformed JSON, malformed accounts, Queue failure, oversized body, and direct handler invocation.
-- CI for this Cloudflare adapter change is pending; do not report the new tests as passed until a completed Actions run is read back.
+- GitHub Actions run **41931337907** (#27), job `unit-tests`, completed SUCCESS. Log readback: **30 passed, 0 failed, 0 skipped** on Node 20.
 - Unit tests do not constitute Dropbox sandbox integration, live API validation, Cloudflare deployment, or independent security review.
 
 ## CEO decision — FREE-ONLY / Cloudflare Free candidate accepted (2026-11-04)
