@@ -53,6 +53,13 @@ export function createD1DropboxStores({ db, clock = () => new Date().toISOString
   };
 
   const manifestStore = {
+    async getActiveSnapshot(accountId) {
+      requiredString(accountId, "accountId");
+      return await statement(db, `SELECT s.snapshot_id AS snapshotId,s.last_cursor AS cursor
+        FROM sync_accounts a JOIN sync_snapshots s ON s.snapshot_id=a.snapshot_id
+        WHERE a.account_id=? AND s.state='BUILDING'`, [accountId]).first();
+    },
+
     async persistPageAndAdvanceCursor({ accountId, entries = [], cursor, observedAt = clock(), bootstrap = false }) {
       requiredString(accountId, "accountId"); requiredString(cursor, "cursor");
       const before = await cursorStore.get(accountId);
@@ -85,6 +92,7 @@ export function createD1DropboxStores({ db, clock = () => new Date().toISOString
       const row = await statement(db, "SELECT snapshot_generation FROM sync_accounts WHERE account_id=?", [accountId]).first();
       const generation = (row?.snapshot_generation ?? 0) + 1;
       await db.batch([
+        statement(db, "UPDATE sync_snapshots SET state='ABORTED',completed_at=? WHERE account_id=? AND state='BUILDING'", [observedAt,accountId]),
         statement(db, `INSERT INTO sync_accounts(account_id,cursor,cursor_version,snapshot_generation,snapshot_id,sync_state,updated_at)
           VALUES(?,NULL,0,?,?,?,?) ON CONFLICT(account_id) DO UPDATE SET
           snapshot_generation=excluded.snapshot_generation,snapshot_id=excluded.snapshot_id,
@@ -114,6 +122,7 @@ export function createD1DropboxStores({ db, clock = () => new Date().toISOString
           metadata_json=excluded.metadata_json,seen_generation=excluded.seen_generation,last_seen_at=excluded.last_seen_at`,
         [accountId,item.fileId,item.rev,item.pathLower,item.name,item.tag,item.deleted,item.serverModified,item.contentHash,item.metadata,snapshot.generation,observedAt,observedAt]));
       }
+      batch.push(statement(db, "UPDATE sync_snapshots SET last_cursor=? WHERE snapshot_id=? AND state='BUILDING'", [cursor,snapshotId]));
       batch.push(accountUpsert(db, accountId, cursor, observedAt, hasMore ? "RESET_RECONCILIATION" : "SYNCING"));
       batch.push(statement(db, "INSERT INTO sync_audit(account_id,event_type,cursor_after,item_count,details_json,created_at) VALUES(?,?,?,?,?,?)",
         [accountId,"SNAPSHOT_PAGE_COMMITTED",cursor,entries.length,JSON.stringify({snapshotId,hasMore}),observedAt]));
