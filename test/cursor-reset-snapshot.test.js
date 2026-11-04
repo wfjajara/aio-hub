@@ -4,17 +4,17 @@ import { processDropboxAccountChanges } from "../src/dropbox/cursor-worker.js";
 
 test("cursor reset stages every snapshot page and finalizes only after last page", async () => {
   const staged = [], events = [];
-  let next = 0;
+  let initialResetCheck = true;
   const result = await processDropboxAccountChanges({
     accountId: "dbid:reset",
     cursorStore: { get: async () => "expired" },
     dropboxClient: {
-      listFolderContinue: async () => { throw { code: "RESET" }; },
-      listFolder: async () => ({ entries: [{ id: "f1" }], cursor: "snapshot-1", has_more: true }),
       listFolderContinue: async ({ cursor }) => {
+        if (initialResetCheck) { initialResetCheck = false; throw { code: "RESET" }; }
         assert.equal(cursor, "snapshot-1");
         return { entries: [{ id: "f2" }], cursor: "snapshot-2", has_more: false };
-      }
+      },
+      listFolder: async () => ({ entries: [{ id: "f1" }], cursor: "snapshot-1", has_more: true })
     },
     manifestStore: {
       beginSnapshot: async () => { events.push("begin"); return { snapshotId: "snap-1" }; },
