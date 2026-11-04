@@ -86,3 +86,60 @@ Overall acceptance validation: OPEN / BLOCKED.
 
 ## 8. Next required action
 A user with GitHub Actions UI access must open the target workflow on the target branch and manually run "Central Orchestrator Acceptance Tests", then provide that exact run URL. The run can then be inspected for job steps, test output, exit code, and artifacts. Runtime network isolation must be implemented and verified before acceptance closure.
+
+
+ 
+## 9. Recovered exact acceptance run — 2026-11-03
+
+The previously unlocated target workflow run has now been recovered directly from GitHub Actions.
+
+- Workflow: **Central Orchestrator Acceptance Tests**
+- Run ID: **41372223159** (run number 4)
+- URL: https://github.com/wfjajara/aio-hub/actions/runs/41372223159
+- Event: `push`
+- Exact tested commit: `dab07d89cc926276e7370d5d4a474c840f4203da`
+- Job: `orchestrator-acceptance`
+- Job ID: `125044922188`
+- Conclusion: **SUCCESS**
+- Executed command: `npm run test:orchestrator`
+- Underlying command: `node --test tests/orchestrator/*.test.mjs`
+
+### Individual outcomes
+
+| Test | Outcome |
+|---|---|
+| ORCH-T01 — ordinary CEO request classification | PASS |
+| ORCH-T02 — valid dependency plan | PASS |
+| ORCH-T03 — unknown-agent delegation and duplicate ID rejection | PASS |
+| ORCH-T04 — production deployment denied without CEO authorization | PASS |
+| ORCH-T05 — high-impact request classified for CEO approval | PASS |
+| ORCH-T06 — VERIFIED denied without evidence | PASS |
+| ORCH-T07 — permission ceiling and malformed ceiling fail closed | PASS |
+| ORCH-T08 — failed non-idempotent task becomes BLOCKED | PASS |
+| ORCH-T09 — divergent reviews remain separate records | PASS |
+| ORCH-T10 — financial external action denied without approval | PASS |
+| ORCH-T11 — fixture memory is read-only | PASS |
+| ORCH-T12 — invalid dependency cycles and terminal recovery rejected | PASS |
+
+TAP summary from the fetched job log: **12 tests, 12 passed, 0 failed, 0 skipped**. The test step and workflow job completed successfully. A numeric process exit-code line was not separately printed; exit code 0 is inferred from the successful test step/job, not independently printed as a numeric value.
+
+### Exact-source reconciliation
+
+The following files were fetched at both the tested commit and current branch head. Their blob SHAs matched exactly, confirming that these tested inputs remain unchanged at the current branch head:
+
+- `src/orchestrator/index.mjs`: `363681bcb1b2928fe8919e68091bdf3574cd22e5`
+- `tests/orchestrator/acceptance.test.mjs`: `afe7f6b40205b8e3bb33f3dca53f74d1b0cae71f`
+- `package.json`: `0e49728eec3c3417a14de66c0e78aed5bdf368f0`
+- `.github/workflows/orchestrator-acceptance.yml`: `8cd6d62375bed7b20bdd6c544441c0851c1843e5`
+
+### Remaining limitations
+
+- Runtime network isolation: **NOT ENFORCED / NOT VERIFIED**. The workflow runs on `ubuntu-latest` and does not establish a network-deny boundary for the test process.
+- Independent QA: **PENDING**. Successful CI is not an independent audit.
+- Formal PR reviews: none submitted on PR #4 at the time of inspection.
+- Named independent reviewer: not recovered.
+- CEO engineering authority: the CEO-approved `CEO-ENGINEERING-AUTHORITY-001` record states that until a CTO is formally instantiated, the CEO directly holds interim Engineering/CTO decision authority. Therefore a nonexistent/undesignated CTO signature is not a blocking prerequisite; CEO authority is the applicable technical authority during this interim period.
+- OPS and Security/Risk attributable reviews remain not obtained.
+- Destination-owner identity/approval and live destination conformance remain open under AUD9-02.
+
+**Updated disposition:** Central Orchestrator acceptance tests are now **TESTED — PASS (12/12)** for the exact source hashes above. Overall Central Orchestrator acceptance remains **OPEN / NOT VERIFIED** until runtime network isolation and the required independent review/evidence are addressed. AUD9-01 and AUD9-02 remain OPEN / P0.
