@@ -1,0 +1,7 @@
+name = "aio-dropbox-sync-webhook"
+main = "src/dropbox/cloudflare-worker.js"
+compatibility_date = "2026-11-04"
+
+# Bindings are intentionally declared only after the CEO-authorized Cloudflare
+# account is available and resource IDs/names can be read back. Do not add
+# production secrets or activate a Dropbox webhook from this template.
