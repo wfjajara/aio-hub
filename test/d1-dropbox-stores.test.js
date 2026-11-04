@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { createD1DropboxStores } from "../src/adapters/d1-dropbox-stores.js";
 
 function fakeD1() {
-  const batches = [];
+  const batches = [], runs = [];
   const db = {
-    batches,
+    batches, runs,
     prepare(sql) {
       return {
         sql, values: [],
@@ -14,10 +14,11 @@ function fakeD1() {
           if (this.sql.includes("SELECT cursor FROM sync_accounts")) return { cursor: "cursor-old" };
           if (this.sql.includes("SELECT snapshot_generation")) return { snapshot_generation: 3 };
           if (this.sql.includes("SELECT s.snapshot_id AS snapshotId")) return { snapshotId: "snap-active", cursor: "checkpoint" };
+          if (this.sql.includes("SELECT lease_token")) return { lease_token: "lease-token" };
           if (this.sql.includes("SELECT generation,state FROM sync_snapshots")) return { generation: 4, state: "BUILDING" };
           return null;
         },
-        async run() { return { success: true, meta: { changes: 1 } }; }
+        async run() { runs.push(this.sql); return { success: true, meta: { changes: 1 } }; }
       };
     },
     async batch(statements) { batches.push(statements); return statements.map(() => ({ success: true, meta: { changes: 1 } })); }
@@ -74,4 +75,16 @@ test("active snapshot lookup exposes the last durable cursor checkpoint", async 
   assert.deepEqual(await manifestStore.getActiveSnapshot("dbid:test"), {
     snapshotId: "snap-active", cursor: "checkpoint"
   });
+});
+
+test("D1 account lease can be renewed and is token-scoped", async () => {
+  const db = fakeD1();
+  const { lease } = createD1DropboxStores({
+    db, tokenFactory: () => "lease-token",
+    clock: () => "2026-11-04T12:00:00.000Z"
+  });
+  const renewed = await lease.withAccountLock("dbid:test", async ({ renew }) => renew());
+  assert.equal(renewed, "2026-11-04T12:05:00.000Z");
+  assert.ok(db.runs.some((sql) => sql.includes("UPDATE sync_account_leases SET lease_expires_at")));
+  assert.ok(db.runs.some((sql) => sql.includes("DELETE FROM sync_account_leases WHERE account_id=? AND lease_token=?")));
 });
