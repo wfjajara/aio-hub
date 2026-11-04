@@ -59,7 +59,8 @@ export function createDropboxCloudflareHandler() {
 
     const secret = env.DROPBOX_APP_SECRET;
     const queue = env.DROPBOX_NOTIFICATIONS_QUEUE;
-    if (typeof secret !== "string" || secret.length === 0 || !queue || typeof queue.send !== "function") {
+    const db = env.DROPBOX_SYNC_DB;
+    if (typeof secret !== "string" || secret.length === 0 || !queue || typeof queue.send !== "function" || !db || typeof db.prepare !== "function" || typeof db.batch !== "function") {
       return jsonResponse("Webhook receiver is not configured", 503, { "content-type": "text/plain; charset=utf-8" });
     }
 
@@ -88,14 +89,27 @@ export function createDropboxCloudflareHandler() {
       return jsonResponse("Invalid Dropbox notification payload", 400, { "content-type": "text/plain; charset=utf-8" });
     }
 
+    const accountIds = [...new Set(accounts)];
+    const receivedAt = new Date().toISOString();
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", rawBody));
+    const notificationHash = [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");
     try {
-      await queue.send({
-        provider: "dropbox",
-        accountIds: [...new Set(accounts)],
-        receivedAt: new Date().toISOString()
-      });
+      const statements = [];
+      for (const accountId of accountIds) {
+        statements.push(db.prepare("INSERT OR IGNORE INTO sync_accounts(account_id,updated_at) VALUES(?,?)").bind(accountId,receivedAt));
+        statements.push(db.prepare("INSERT OR IGNORE INTO dropbox_notification_inbox(account_id,notification_hash,received_at) VALUES(?,?,?)").bind(accountId,notificationHash,receivedAt));
+      }
+      if (statements.length) await db.batch(statements);
     } catch {
       return jsonResponse("Unable to persist notification", 503, { "content-type": "text/plain; charset=utf-8" });
+    }
+
+    try {
+      await queue.send({ provider: "dropbox", accountIds, notificationHash, receivedAt });
+    } catch {
+      // The durable D1 inbox is committed. Return 503 so Dropbox retries;
+      // duplicate webhook delivery is idempotent and a scheduled replay can recover it.
+      return jsonResponse("Notification stored; Queue wake-up failed", 503, { "content-type": "text/plain; charset=utf-8" });
     }
 
     return jsonResponse(null, 200);
