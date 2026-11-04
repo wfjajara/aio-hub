@@ -371,7 +371,7 @@ export class PostgresCoordinationAdapter {
           fencing_generation,authority_epoch,authorization_generation,state)
          SELECT $1,o.outbox_id,$2,$3,o.destination_id,o.operation,o.idempotency_key,
                 o.payload_sha256,$4,$5,$6,$7,$8,$9,'INTENT'
-         FROM outbox o WHERE o.outbox_id=$9`,
+         FROM outbox o WHERE o.outbox_id=$10`,
         [attemptId,sequence.rows[0].next_attempt,workerId,b.outbox_contract_id,
           contractVersion,contractSha256,fencingGeneration,authorityEpoch,b.authorization_generation,outboxId]
       );
