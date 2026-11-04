@@ -8,6 +8,7 @@ on:
     paths:
       - "src/orchestrator/**"
       - "tests/orchestrator/**"
+      - "scripts/verify-network-isolation.mjs"
       - "config/orchestrator.example.json"
       - "package.json"
       - ".github/workflows/orchestrator-acceptance.yml"
@@ -17,6 +18,7 @@ on:
     paths:
       - "src/orchestrator/**"
       - "tests/orchestrator/**"
+      - "scripts/verify-network-isolation.mjs"
       - "config/orchestrator.example.json"
       - "package.json"
       - ".github/workflows/orchestrator-acceptance.yml"
@@ -31,9 +33,21 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Run isolated deterministic acceptance tests
-        run: npm run test:orchestrator
+      - name: Pull isolated Node.js 22 runtime image
+        run: docker pull node:22-bookworm-slim
+      - name: Verify network denial and run acceptance tests in isolated container
+        run: |
+          docker run --rm \
+            --network none \
+            --read-only \
+            --cap-drop ALL \
+            --security-opt no-new-privileges \
+            --pids-limit 128 \
+            --memory 512m \
+            --cpus 1 \
+            --tmpfs /tmp:rw,noexec,nosuid,size=64m \
+            --mount "type=bind,src=${GITHUB_WORKSPACE},dst=/workspace,readonly" \
+            --workdir /workspace \
+            --user 1000:1000 \
+            node:22-bookworm-slim \
+            sh -euc 'node scripts/verify-network-isolation.mjs && npm run test:orchestrator'
