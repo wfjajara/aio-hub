@@ -31,11 +31,27 @@ export async function processDropboxAccountChanges({ accountId, cursorStore, dro
       } catch (error) {
         if (error?.code === "RESET" || error?.error?.[".tag"] === "reset") {
           const reset = await dropboxClient.listFolder({ path: "", recursive: true });
-          await manifestStore.reconcileSnapshotAndAdvanceCursor({ accountId, entries: reset.entries ?? [], cursor: reset.cursor, observedAt: now(), reason: "CURSOR_RESET" });
-          cursor = reset.cursor; pages += 1; entriesSeen += (reset.entries ?? []).length;
-          if (reset.has_more) {
-            const next = await drainContinue({ accountId, cursor, dropboxClient, manifestStore, now });
-            cursor = next.cursor; pages += next.pages; entriesSeen += next.entriesSeen;
+          if (typeof manifestStore.beginSnapshot === "function" && typeof manifestStore.persistSnapshotPageAndAdvanceCursor === "function") {
+            const snapshot = await manifestStore.beginSnapshot({ accountId, reason: "CURSOR_RESET", observedAt: now() });
+            let current = reset, snapshotCursor = reset.cursor;
+            while (true) {
+              const hasMore = current.has_more === true;
+              await manifestStore.persistSnapshotPageAndAdvanceCursor({
+                accountId, snapshotId: snapshot.snapshotId, entries: current.entries ?? [],
+                cursor: current.cursor, hasMore, observedAt: now()
+              });
+              snapshotCursor = current.cursor; pages += 1; entriesSeen += (current.entries ?? []).length;
+              if (!hasMore) break;
+              current = await dropboxClient.listFolderContinue({ cursor: snapshotCursor });
+            }
+            cursor = snapshotCursor;
+          } else {
+            await manifestStore.reconcileSnapshotAndAdvanceCursor({ accountId, entries: reset.entries ?? [], cursor: reset.cursor, observedAt: now(), reason: "CURSOR_RESET" });
+            cursor = reset.cursor; pages += 1; entriesSeen += (reset.entries ?? []).length;
+            if (reset.has_more) {
+              const next = await drainContinue({ accountId, cursor, dropboxClient, manifestStore, now });
+              cursor = next.cursor; pages += next.pages; entriesSeen += next.entriesSeen;
+            }
           }
           return { accountId, pages, entriesSeen, cursor, bootstrapped: true, recoveredFromReset: true };
         }
