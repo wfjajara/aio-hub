@@ -127,3 +127,19 @@ The current branch head was checked against the tested commit. The blob SHAs for
 The log does not print a numeric process exit code; successful completion of the test step and job implies exit code 0, but this is recorded as inferred rather than as a separately captured numeric value.
 
 **Revised status:** 12-test execution is now VERIFIED as TESTED/PASS for the exact hashes above. Runtime network isolation remains NOT ENFORCED / NOT VERIFIED. Independent QA remains PENDING. This addendum does not claim independent review, durable production capability, agent activation, or production readiness. AUD9-01/AUD9-02 remain OPEN/P0.
+
+
+ 
+## 11. Addendum — network-isolated acceptance re-execution (2026-11-03)
+
+A second exact-head workflow run proves the acceptance tests execute inside a network-denied container:
+
+- Run: https://github.com/wfjajara/aio-hub/actions/runs/41754208336
+- Commit: `f3cb824e0511ad43e57f74cc0f7f27adad1a809a`
+- Job ID: `126326345438`; conclusion: SUCCESS.
+- Container runtime: `node:22-bookworm-slim`, image digest `sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da`.
+- Enforced `--network none`, read-only root/workspace, dropped capabilities, no-new-privileges, non-root UID 1000:1000 and resource limits.
+- Positive isolation probe: no non-loopback interface visible; outbound HTTPS probe blocked with `EAI_AGAIN`.
+- Acceptance suite in the same container: ORCH-T01..ORCH-T12 all PASS; 12 passed, 0 failed, 0 skipped.
+
+**Revised status:** test execution and runtime network isolation are both TESTED / PASS for this exact workflow run. Independent QA and OPS/Security-Risk attestations remain pending. This does not establish a production Orchestrator, durable independent audit, or closure of AUD9-01/AUD9-02.
