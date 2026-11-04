@@ -28,6 +28,18 @@ CREATE TABLE IF NOT EXISTS destination_contract_revocation_events (
   changed_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
 );
 
+CREATE OR REPLACE FUNCTION aio_reject_revocation_event_mutation()
+RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+  RAISE EXCEPTION 'REVOCATION_AUDIT_EVENTS_ARE_APPEND_ONLY';
+END $;
+
+DROP TRIGGER IF EXISTS destination_contract_revocation_events_immutable
+  ON destination_contract_revocation_events;
+CREATE TRIGGER destination_contract_revocation_events_immutable
+  BEFORE UPDATE OR DELETE ON destination_contract_revocation_events
+  FOR EACH ROW EXECUTE FUNCTION aio_reject_revocation_event_mutation();
+
 CREATE OR REPLACE FUNCTION aio_revoke_destination_contract(
   p_contract_id UUID, p_expected_generation BIGINT, p_change_reference TEXT
 ) RETURNS BIGINT LANGUAGE plpgsql AS $$
