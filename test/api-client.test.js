@@ -21,9 +21,9 @@ test("list_folder sends recursive tombstone-aware read request", async () => {
   assert.equal(result.cursor, "c1");
 });
 
-test("list_folder/continue requires a cursor", async () => {
+test("list_folder/continue requires a cursor", () => {
   const client = createDropboxApiClient({ getAccessToken: async () => "test-token", fetchImpl: async () => new Response("{}") });
-  await assert.rejects(client.listFolderContinue({ cursor: "" }), /cursor is required/);
+  assert.throws(() => client.listFolderContinue({ cursor: "" }), /cursor is required/);
 });
 
 test("expired or revoked auth is classified fail-closed", async () => {
