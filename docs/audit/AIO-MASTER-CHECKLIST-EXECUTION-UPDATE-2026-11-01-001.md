@@ -136,3 +136,30 @@ Checklist delta:
 - [ ] Close AUD9-01/AUD9-02 only after complete independent proof and CEO final gate.
 
 **Checkpoint status:** Central Orchestrator acceptance suite = TESTED / PASS (12/12). Overall Orchestrator acceptance = OPEN / NOT VERIFIED. AUD9-01/AUD9-02 remain OPEN/P0. No merge, deployment, production activation, live external effect, paid provisioning or Neon connection occurred.
+
+
+ 
+## 10. Addendum — runtime network isolation implemented and verified (2026-11-03)
+
+The dedicated Central Orchestrator acceptance workflow was hardened and re-executed on the feature branch.
+
+- Workflow run: [41754208336](https://github.com/wfjajara/aio-hub/actions/runs/41754208336)
+- Exact commit: `f3cb824e0511ad43e57f74cc0f7f27adad1a809a`
+- Job ID: `126326345438`
+- Result: SUCCESS.
+- Runtime: Docker `node:22-bookworm-slim`, digest `sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da`.
+- Test process ran with `--network none`, read-only workspace/root, dropped capabilities, no-new-privileges, non-root user and resource limits.
+- Positive network-denial probe passed: no non-loopback interface visible and outbound HTTPS probe blocked (`EAI_AGAIN`).
+- The acceptance suite ran in that same isolated container: **12 passed, 0 failed, 0 skipped**.
+
+Checklist delta:
+- [x] Add explicit runtime network-denial boundary for the Orchestrator acceptance process.
+- [x] Add a positive network-denial probe that fails if a non-loopback interface is visible or outbound HTTPS succeeds.
+- [x] Execute the probe and all 12 acceptance tests in the same network-isolated container.
+- [x] Fetch and inspect the exact workflow job log and successful conclusion.
+- [ ] Independent QA review by an identified independent reviewer.
+- [ ] Attributable OPS and Security/Risk reviews.
+- [ ] Destination owner identity/approval and real destination-side conformance.
+- [ ] Close AUD9-01/AUD9-02 only after all independent proof obligations.
+
+**Checkpoint:** Central Orchestrator acceptance = TESTED / PASS (12/12) with runtime network isolation TESTED / PASS. Overall independent acceptance remains OPEN pending independent QA and governance reviews. AUD9-01/AUD9-02 remain OPEN/P0. No merge, deployment, production activation, paid provisioning, external mutation or Neon connection occurred.
