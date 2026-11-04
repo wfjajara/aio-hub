@@ -107,3 +107,23 @@ Both are append-only Git commits on the existing feature branch; no original fil
 ## 9. CEO authority
 
 The CEO remains the sole human authority and final approver. This report does not authorize provider selection, external integration, production deployment, paid infrastructure, database provisioning, or agent activation.
+
+
+ 
+## 10. Addendum — recovered acceptance workflow evidence (2026-11-03)
+
+The exact target GitHub Actions run has been recovered:
+
+- Run: https://github.com/wfjajara/aio-hub/actions/runs/41372223159
+- Run ID: 41372223159; run number 4; event `push`
+- Commit: `dab07d89cc926276e7370d5d4a474c840f4203da`
+- Job ID: `125044922188`; job conclusion: SUCCESS
+- Command: `npm run test:orchestrator`
+- TAP result from decoded full job log: 12 tests, 12 passed, 0 failed, 0 skipped.
+- ORCH-T01 through ORCH-T12 each report `ok` in the job log.
+
+The current branch head was checked against the tested commit. The blob SHAs for `src/orchestrator/index.mjs`, `tests/orchestrator/acceptance.test.mjs`, `package.json`, and `.github/workflows/orchestrator-acceptance.yml` match exactly. Thus the successful test evidence applies to those exact source/test/workflow inputs currently present at the branch head.
+
+The log does not print a numeric process exit code; successful completion of the test step and job implies exit code 0, but this is recorded as inferred rather than as a separately captured numeric value.
+
+**Revised status:** 12-test execution is now VERIFIED as TESTED/PASS for the exact hashes above. Runtime network isolation remains NOT ENFORCED / NOT VERIFIED. Independent QA remains PENDING. This addendum does not claim independent review, durable production capability, agent activation, or production readiness. AUD9-01/AUD9-02 remain OPEN/P0.
