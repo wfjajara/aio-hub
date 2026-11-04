@@ -67,8 +67,8 @@ test("reconciliation sweep enumerates durable registered accounts", async () => 
 
 test("backup export page is versioned, account-scoped, paginated and checksummed", async () => {
   const db=fakeD1({
-    first:(sql,values)=>sql.includes("sync_recovery_sessions")?{accountId:"dbid:A",mode:"BACKUP",state:"RUNNING"}:
-      sql.includes("sync_recovery_table_progress") && values[1]==="accounts"?{is_complete:1,last_key:null}:null,
+    first:(sql)=>sql.includes("sync_recovery_sessions")?{accountId:"dbid:A",mode:"BACKUP",state:"RUNNING"}:
+      sql.includes("SELECT is_complete FROM sync_recovery_table_progress")?{is_complete:1,last_key:null}:null,
     all:[{file_id:"f1",account_id:"dbid:A"},{file_id:"f2",account_id:"dbid:A"}]
   });
   const {backupStore}=createD1RecoveryStores({db});
@@ -120,7 +120,8 @@ test("restore records accounts-first progress atomically and rejects untrusted c
         bind(...values){this.values=values;return this;},
         async first(){
           if(this.sql.includes("sync_recovery_sessions")) return {accountId:"dbid:R",mode:"RESTORE",state:"RUNNING"};
-          if(this.sql.includes("sync_recovery_table_progress") && this.values[1]==="accounts") return accountExists?{is_complete:1,last_key:null}:null;
+          if(this.sql.includes("SELECT is_complete FROM sync_recovery_table_progress")) return {is_complete:1};
+          if(this.sql.includes("SELECT last_key AS lastKey")) return null;
           if(this.sql.includes("sync_accounts")) return accountExists?{account_id:"dbid:R"}:null;
           return null;
         },
@@ -138,6 +139,10 @@ test("restore records accounts-first progress atomically and rejects untrusted c
   const accountPage={...accountUnsigned,checksum:await checksum(accountUnsigned)};
   const restoredAccount=await restoreStore.restorePage({sessionId:"restore-1",page:accountPage});
   assert.equal(restoredAccount.complete,true);
+  const snapshotsUnsigned={format:"aio-d1-backup-page",schemaVersion:1,sessionId:"restore-1",accountId:"dbid:R",table:"snapshots",after:null,nextAfter:null,hasMore:false,createdAt:"2026-11-04T12:00:00.000Z",records:[]};
+  const snapshotsPage={...snapshotsUnsigned,checksum:await checksum(snapshotsUnsigned)};
+  const restoredSnapshots=await restoreStore.restorePage({sessionId:"restore-1",page:snapshotsPage});
+  assert.equal(restoredSnapshots.complete,true);
   const manifestUnsigned={format:"aio-d1-backup-page",schemaVersion:1,sessionId:"restore-1",accountId:"dbid:R",table:"manifest",after:null,nextAfter:"f1",hasMore:false,createdAt:"2026-11-04T12:00:00.000Z",records:[{account_id:"dbid:R",file_id:"f1",metadata_json:"{}",malicious_column:"DROP TABLE sync_accounts"}]};
   const manifestPage={...manifestUnsigned,checksum:await checksum(manifestUnsigned)};
   const restoredManifest=await restoreStore.restorePage({sessionId:"restore-1",page:manifestPage});
