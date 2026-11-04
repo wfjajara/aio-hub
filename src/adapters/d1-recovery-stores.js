@@ -93,8 +93,9 @@ export function createD1RecoveryStores({ db, clock = () => new Date().toISOStrin
       const unsigned = { format: "aio-d1-backup-page", schemaVersion: SCHEMA_VERSION, sessionId, accountId: session.accountId, table, after, nextAfter, hasMore, createdAt, records };
       return { ...unsigned, checksum: await digest(stableJson(unsigned)) };
     },
-    async complete({ sessionId, completedAt = clock() }) {
-      const result = await stmt(db, "UPDATE sync_recovery_sessions SET state='COMPLETE',completed_at=? WHERE session_id=? AND mode='BACKUP' AND state='RUNNING'", [completedAt,sessionId]).run();
+    async complete({ sessionId, tablesExported, completedAt = clock() }) {
+      if (!Array.isArray(tablesExported) || EXPORT_ORDER.some((table) => !tablesExported.includes(table))) throw new Error("BACKUP_INCOMPLETE");
+      const result = await stmt(db, "UPDATE sync_recovery_sessions SET state='COMPLETE',completed_at=?,details_json=? WHERE session_id=? AND mode='BACKUP' AND state='RUNNING'", [completedAt,JSON.stringify({tablesExported:EXPORT_ORDER}),sessionId]).run();
       if ((result?.meta?.changes ?? 0) !== 1) throw new Error("BACKUP_SESSION_NOT_RUNNING");
     }
   };
@@ -110,7 +111,7 @@ export function createD1RecoveryStores({ db, clock = () => new Date().toISOStrin
     },
     async restorePage({ sessionId, page }) {
       validateId(sessionId, "sessionId");
-      if (!page || page.format !== "aio-d1-backup-page" || page.schemaVersion !== SCHEMA_VERSION || page.sessionId === undefined) throw new Error("BACKUP_FORMAT_UNSUPPORTED");
+      if (!page || page.format !== "aio-d1-backup-page" || page.schemaVersion !== SCHEMA_VERSION || page.sessionId !== sessionId) throw new Error("BACKUP_FORMAT_UNSUPPORTED");
       const { checksum, ...unsigned } = page;
       if (await digest(stableJson(unsigned)) !== checksum) throw new Error("BACKUP_CHECKSUM_MISMATCH");
       const session = await stmt(db, "SELECT account_id AS accountId,state,mode FROM sync_recovery_sessions WHERE session_id=?", [sessionId]).first();
@@ -128,8 +129,9 @@ export function createD1RecoveryStores({ db, clock = () => new Date().toISOStrin
       if (batch.length) await db.batch(batch);
       return { restoredRecords: batch.length, table: page.table };
     },
-    async complete({ sessionId, completedAt = clock() }) {
-      const result = await stmt(db, "UPDATE sync_recovery_sessions SET state='COMPLETE',completed_at=? WHERE session_id=? AND mode='RESTORE' AND state='RUNNING'", [completedAt,sessionId]).run();
+    async complete({ sessionId, tablesRestored, completedAt = clock() }) {
+      if (!Array.isArray(tablesRestored) || EXPORT_ORDER.some((table) => !tablesRestored.includes(table))) throw new Error("RESTORE_INCOMPLETE");
+      const result = await stmt(db, "UPDATE sync_recovery_sessions SET state='COMPLETE',completed_at=?,details_json=? WHERE session_id=? AND mode='RESTORE' AND state='RUNNING'", [completedAt,JSON.stringify({tablesRestored:EXPORT_ORDER}),sessionId]).run();
       if ((result?.meta?.changes ?? 0) !== 1) throw new Error("RESTORE_SESSION_NOT_RUNNING");
     }
   };
