@@ -1,20 +1,21 @@
 # AIO Digital Office — Durable Inbox, Backup & Replay v0.1
 
-**Status:** CODE IMPLEMENTED; CI VERIFIED 46/46; LIVE D1 / OFFSITE BACKUP NOT CONNECTED.  
+**Status:** CODE IMPLEMENTED; CI VERIFIED 47/47; LIVE D1 / OFFSITE BACKUP NOT CONNECTED.  
 **Branch:** `feat/dropbox-sync-engine-readonly-v0.1`  
 **PR:** https://github.com/wfjajara/aio-hub/pull/7  
 **Policy:** Cloudflare Free-only; no paid plan, no Neon, no production activation.
 
 ## Implemented components
 
-- `migrations/0002_durable_inbox_recovery.sql`: durable Dropbox notification inbox, recovery session ledger, and unique active-restore guard per account. Apply only after migration 0001 and explicit Cloudflare resource authorization.
+- `migrations/0002_durable_inbox_recovery.sql`: durable Dropbox notification inbox, recovery session ledger, unique active-restore guard per account, and per-table recovery progress/checkpoints. Apply only after migration 0001 and explicit Cloudflare resource authorization.
 - `src/dropbox/cloudflare-worker.js`: verifies Dropbox HMAC, hashes the raw notification, commits each unique account ID to D1 inbox first, then sends Queue wake-up. If Queue send fails, returns 503 while preserving the inbox record; Dropbox retries are idempotent.
 - `src/adapters/d1-recovery-stores.js`:
   - inbox record/list/mark-processed/mark-failed operations;
   - durable pending notification replay;
   - periodic account reconciliation sweep using persisted D1 accounts/cursors;
   - versioned, account-scoped backup pages with SHA-256 checksums and keyset pagination;
-  - guarded restore sessions that require an empty target account, accounts-first ordering, table/column allowlists, checksum validation, and all-table completion.
+  - export pages must be acknowledged only after the receiving offsite sink confirms durable storage; page checkpoint advances after that acknowledgement;
+  - restore sessions require an empty target account, accounts-first ordering, table/column allowlists, checksum validation, per-table continuation checkpoints, and persisted all-table completion. Account rows use non-overwriting INSERT.
 - `test/d1-recovery-stores.test.js`: inbox, replay, retry, reconciliation, export page integrity, tamper rejection, restore ordering and completion guards.
 - `test/cloudflare-worker.test.js`: verifies D1 inbox commit occurs before Queue wake-up and remains after Queue send failure.
 
@@ -25,7 +26,7 @@
 3. A consumer can replay all pending inbox records even if the Queue message expired or was lost.
 4. A periodic reconciliation sweep can re-run `files/list_folder/continue` for all registered accounts with a durable cursor, covering missed wake-ups. The cursor and manifest remain authoritative in D1.
 5. Backup export is paginated per table and account. Each page has schema version, session ID, continuation key, and SHA-256 checksum.
-6. Restore is limited to an empty target account, requires accounts-first order, validates checksums and allowlisted columns, and cannot be marked complete until all six tables are restored.
+6. Restore is limited to an empty target account, requires accounts-first order, validates checksums and allowlisted columns, commits each page with its recovery checkpoint, and cannot be marked complete until persisted progress confirms all six tables.
 
 ## Backup table order
 
@@ -35,8 +36,9 @@ Each table can contain multiple pages. Persist each returned page to an independ
 
 ## Test evidence
 
-- GitHub Actions run **41934431550** (#70), job `unit-tests` SUCCESS.
-- Log readback: **46 passed, 0 failed, 0 skipped** on Node 20.
+- GitHub Actions run **41935223472** (#78), job `unit-tests` SUCCESS.
+- Log readback: **47 passed, 0 failed, 0 skipped** on Node 20.
+- Coverage includes durable per-table page acknowledgement/checkpoints, restore page atomicity, and non-overwriting account insertion.
 - Tests use fake D1 bindings and offline contract tests. They do not prove live D1 transaction behavior, Cloudflare limits, or real-world offsite restore.
 
 ## Explicit limitations
