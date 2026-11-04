@@ -144,11 +144,14 @@ export function createD1RecoveryStores({ db, clock = () => new Date().toISOStrin
       await assertPriorTablesComplete(db,sessionId,page.table);
       const progress=await getProgress(db,sessionId,page.table);
       if ((progress?.lastKey ?? null)!==page.after || progress?.isComplete===1) throw new Error("RESTORE_CURSOR_MISMATCH");
-      if (page.table !== "accounts" && !await stmt(db, "SELECT account_id FROM sync_accounts WHERE account_id=?", [page.accountId]).first()) throw new Error("RESTORE_ACCOUNT_ROW_REQUIRED_FIRST");
+      const existingAccount = await stmt(db, "SELECT account_id FROM sync_accounts WHERE account_id=?", [page.accountId]).first();
+      if (page.table === "accounts" && existingAccount) throw new Error("RESTORE_TARGET_NOT_EMPTY");
+      if (page.table !== "accounts" && !existingAccount) throw new Error("RESTORE_ACCOUNT_ROW_REQUIRED_FIRST");
       const batch = page.records.map((record) => {
         if (record.account_id !== page.accountId) throw new Error("BACKUP_ACCOUNT_MISMATCH");
         const values = spec.columns.map((column) => record[column] ?? null);
-        return stmt(db, `INSERT OR REPLACE INTO ${spec.table}(${spec.columns.join(",")}) VALUES(${spec.columns.map(()=>"?").join(",")})`, values);
+        const verb = page.table === "accounts" ? "INSERT INTO" : "INSERT OR REPLACE INTO";
+        return stmt(db, `${verb} ${spec.table}(${spec.columns.join(",")}) VALUES(${spec.columns.map(()=>"?").join(",")})`, values);
       });
       batch.push(stmt(db,`INSERT INTO sync_recovery_table_progress(session_id,table_name,last_key,page_count,is_complete,updated_at)
         VALUES(?,?,?,?,?,?) ON CONFLICT(session_id,table_name) DO UPDATE SET last_key=excluded.last_key,
