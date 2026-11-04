@@ -21,7 +21,9 @@ export async function processDropboxAccountChanges({ accountId, cursorStore, dro
             : await dropboxClient.listFolder({ path: "", recursive: true });
         } catch (error) {
           if (!isCursorReset(error)) throw error;
+          await renew();
           const replacement = await manifestStore.beginSnapshot({ accountId, reason: "SNAPSHOT_CHECKPOINT_RESET", observedAt: now() });
+          await renew();
           firstPage = await dropboxClient.listFolder({ path: "", recursive: true });
           const recovered = await drainSnapshot({ accountId, snapshot: replacement, firstPage, dropboxClient, manifestStore, now, renew });
           return { accountId, ...recovered, bootstrapped: true, recoveredFromReset: true, resumedSnapshot: true };
@@ -71,7 +73,7 @@ export async function processDropboxAccountChanges({ accountId, cursorStore, dro
           });
           let recovered = { pages: 1, entriesSeen: (firstPage.entries ?? []).length, cursor: firstPage.cursor };
           if (firstPage.has_more) {
-            const next = await drainContinue({ accountId, cursor: firstPage.cursor, dropboxClient, manifestStore, now });
+            const next = await drainContinue({ accountId, cursor: firstPage.cursor, dropboxClient, manifestStore, now, renew });
             recovered = { pages: recovered.pages + next.pages, entriesSeen: recovered.entriesSeen + next.entriesSeen, cursor: next.cursor };
           }
           return { accountId, ...recovered, bootstrapped: true, recoveredFromReset: true };
@@ -81,7 +83,7 @@ export async function processDropboxAccountChanges({ accountId, cursorStore, dro
 
       const entries = page.entries ?? [];
       await renew();
-    await manifestStore.persistPageAndAdvanceCursor({ accountId, entries, cursor: page.cursor, observedAt: now(), bootstrap: false });
+      await manifestStore.persistPageAndAdvanceCursor({ accountId, entries, cursor: page.cursor, observedAt: now(), bootstrap: false });
       cursor = page.cursor; pages += 1; entriesSeen += entries.length;
       hasMore = page.has_more === true;
     }
@@ -109,8 +111,10 @@ async function drainSnapshot({ accountId, snapshot, firstPage, dropboxClient, ma
       current = await dropboxClient.listFolderContinue({ cursor });
     } catch (error) {
       if (!isCursorReset(error)) throw error;
+      await renew();
       const replacement = await manifestStore.beginSnapshot({ accountId, reason: "SNAPSHOT_PAGE_CURSOR_RESET", observedAt: now() });
       snapshot = replacement;
+      await renew();
       current = await dropboxClient.listFolder({ path: "", recursive: true });
     }
   }
@@ -123,6 +127,7 @@ async function drainContinue({ accountId, cursor, dropboxClient, manifestStore, 
     await renew();
     const page = await dropboxClient.listFolderContinue({ cursor: current });
     const entries = page.entries ?? [];
+    await renew();
     await manifestStore.persistPageAndAdvanceCursor({ accountId, entries, cursor: page.cursor, observedAt: now(), bootstrap: false });
     current = page.cursor; pages += 1; entriesSeen += entries.length; hasMore = page.has_more === true;
   }
