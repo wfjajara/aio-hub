@@ -26,3 +26,5 @@ The repository preserves versioned project artifacts. Existing approved governan
 - [Repository Ownership Boundaries v1.0](governance/REPOSITORY-OWNERSHIP-BOUNDARIES-v1.0.md) — boundaries between global governance, Hub and modules.
 - [Global AIO Digital Office Repository Blueprint](../repository-blueprints/aio-digital-office/README.md) — prepared, not provisioned.
 - [Module Repository Template](../repository-blueprints/module-repository-template/README.md) — prepared, not provisioned.
+
+- [Supabase Infrastructure Direction Addendum v1.0](governance/SUPABASE-INFRASTRUCTURE-DIRECTION-ADDENDUM-v1.0.md) — CEO direction: Supabase authorized platform choice; Neon excluded from current scope; project mapping and technical implementation remain pending.
