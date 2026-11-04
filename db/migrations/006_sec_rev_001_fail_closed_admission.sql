@@ -29,11 +29,11 @@ CREATE TABLE IF NOT EXISTS destination_contract_revocation_events (
 );
 
 CREATE OR REPLACE FUNCTION aio_reject_revocation_event_mutation()
-RETURNS trigger LANGUAGE plpgsql AS $
+RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   RAISE EXCEPTION 'REVOCATION_AUDIT_EVENTS_ARE_APPEND_ONLY';
 END;
-$;
+$$;
 
 DROP TRIGGER IF EXISTS destination_contract_revocation_events_immutable
   ON destination_contract_revocation_events;
