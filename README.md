@@ -4,11 +4,11 @@ AIO Hub is the command center within the AIO Digital Office. It is a dedicated, 
 
 ## Project status
 
-- Repository: initialized as a dedicated private repository.
+- Repository: dedicated private repository; this branch contains application/runtime source, migrations, workflows and acceptance-test infrastructure.
 - Canonical project: AIO Hub, within AIO Digital Office.
 - Current workstream: AUD9-01 — reservation and fencing for coordinated execution.
-- Architecture and technology decisions: under CTO review; no stack or persistence engine is ratified by this repository initialization.
-- Runtime, backend, authentication, persistence, integrations, deployment, and production operation: not established by this commit.
+- Runtime/test infrastructure: present in this feature branch; successful tests apply only to their recorded commits and environments.
+- Production runtime, production deployment, live integrations and production operation: NOT ESTABLISHED by this branch-level evidence.
 
 ## Authority and boundaries
 
@@ -35,6 +35,6 @@ AIO Hub is the command center within the AIO Digital Office. It is a dedicated, 
 4. Fail closed when ownership, fencing, destination behavior, or execution outcome is uncertain.
 5. Never claim a test, integration, deployment, or synchronization without recorded evidence.
 
-## Initial scope
+## Initial scope (historical baseline)
 
-This first commit establishes repository identity and documentation structure only. It does not implement a backend, reservation service, fencing mechanism, dispatcher, authentication, database, CI workflow, or deployment pipeline.
+The original repository-initialization commit established repository identity and documentation structure only. That statement describes the initial commit, not the current feature-branch tree. Subsequent feature-branch commits added application/runtime source, migrations, CI workflows and acceptance-test infrastructure. Their presence does not establish production deployment, production credentials, live integrations, or successful production operation.

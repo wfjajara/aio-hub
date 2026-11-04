@@ -9,3 +9,9 @@ Each finding should include a stable ID, severity, scope, source, observation, i
 `AUD9-01` — reservation and fencing for AIO Hub. Requirements and preliminary recommendations exist in the project records, but the concrete mechanism, ratified ADR, implementation, and proof are not yet established. Keep this blocker open until the required evidence is reviewed and accepted.
 
 Keep `AUD9-02` separate. Do not merge it with AUD9-01; its destination-contract and owner-ratification dependencies are distinct.
+
+## Security inventory references
+
+- [AIO Universal Security Layer — Initial Security Inventory 001](SECURITY-INVENTORY-001.md) — auditoria preliminar e limitada às evidências inspecionadas em 2026-11-01.
+- [Security Inventory Addendum 001](SECURITY-INVENTORY-ADDENDUM-001.md) — achados adicionais de CI/CD; remediação e validação permanecem pendentes.
+- [AIO Hub follow-up clarification — 2026-11-04](SECURITY-INVENTORY-AIO-HUB-FOLLOWUP-2026-11-04.md) — esclarece a diferença entre o snapshot histórico e as evidências posteriores da branch.
