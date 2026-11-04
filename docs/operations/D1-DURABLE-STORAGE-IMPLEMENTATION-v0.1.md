@@ -1,6 +1,6 @@
 # AIO Digital Office — D1 Durable Storage Layer v0.1
 
-**Status:** CODE IMPLEMENTED; CI EXECUTION PENDING; NO LIVE D1 DATABASE OR CLOUDFLARE ACCOUNT CONNECTED.  
+**Status:** CODE IMPLEMENTED; CI VERIFIED 35/35; NO LIVE D1 DATABASE OR CLOUDFLARE ACCOUNT CONNECTED.  
 **Branch:** `feat/dropbox-sync-engine-readonly-v0.1`  
 **PR:** https://github.com/wfjajara/aio-hub/pull/7  
 **Policy:** Cloudflare Free-only; no paid plan, no Neon, no production activation.
@@ -12,6 +12,12 @@
 - `src/dropbox/cursor-worker.js`: cursor-reset recovery stages all recursive snapshot pages. Stale manifest entries are tombstoned only in the final snapshot page transaction; a partial snapshot cannot trigger tombstones.
 - `test/d1-dropbox-stores.test.js`: adapter contract tests for D1 batch composition, validation-before-write, and final-page-only snapshot tombstoning.
 - `test/cursor-reset-snapshot.test.js`: multi-page reset recovery test proving the finalization boundary.
+
+## Test evidence
+
+- GitHub Actions run **41932139435** (#42), job `unit-tests` SUCCESS; log readback: **35 passed, 0 failed, 0 skipped** on Node 20.
+- The earlier run exposed a faulty multi-page reset test fixture; it was corrected before this successful run.
+- These are offline contract/unit tests using a fake D1 binding, not a live D1 integration test.
 
 ## Integrity model
 
