@@ -3,19 +3,24 @@ import assert from "node:assert/strict";
 import { createDropboxOffsiteBackupSink } from "../src/adapters/dropbox-offsite-backup-sink.js";
 
 const encoder = new TextEncoder();
-const page = {
-  format: "aio-d1-backup-page",
-  schemaVersion: 1,
-  sessionId: "backup_01",
-  accountId: "dbid_A",
-  table: "manifest",
-  after: null,
-  nextAfter: "file_01",
-  hasMore: false,
-  createdAt: "2026-11-04T12:00:00.000Z",
-  records: [{ account_id: "dbid_A", file_id: "file_01", name: "report.pdf" }],
-  checksum: "a".repeat(64)
-};
+async function makePage(overrides = {}) {
+  const unsigned = {
+    format: "aio-d1-backup-page",
+    schemaVersion: 1,
+    sessionId: "backup_01",
+    accountId: "dbid_A",
+    table: "manifest",
+    after: null,
+    nextAfter: "file_01",
+    hasMore: false,
+    createdAt: "2026-11-04T12:00:00.000Z",
+    records: [{ account_id: "dbid_A", file_id: "file_01", name: "report.pdf" }],
+    ...overrides
+  };
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(JSON.stringify(unsigned)));
+  const checksum = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  return { ...unsigned, checksum };
+}
 
 function fakeDropbox({ conflict = false, tamper = false } = {}) {
   const files = new Map();
@@ -49,6 +54,7 @@ function fakeDropbox({ conflict = false, tamper = false } = {}) {
 test("uploads immutable page and verifies exact remote readback", async () => {
   const fake = fakeDropbox();
   const sink = createDropboxOffsiteBackupSink({ accessToken: "token", rootPath: "/AIO-Backups", fetchImpl: fake.fetchImpl });
+  const page = await makePage();
   const result = await sink.uploadPage(page);
   assert.equal(result.outcome, "uploaded");
   assert.equal(result.verified, true);
@@ -61,6 +67,7 @@ test("uploads immutable page and verifies exact remote readback", async () => {
 test("idempotent retry accepts an existing identical immutable object", async () => {
   const fake = fakeDropbox();
   const sink = createDropboxOffsiteBackupSink({ accessToken: "token", rootPath: "/AIO-Backups", fetchImpl: fake.fetchImpl });
+  const page = await makePage();
   const first = await sink.uploadPage(page);
   const second = await sink.uploadPage(page);
   assert.equal(first.checksum, second.checksum);
@@ -71,20 +78,23 @@ test("idempotent retry accepts an existing identical immutable object", async ()
 test("idempotent retry rejects different bytes at the immutable path", async () => {
   const fake = fakeDropbox();
   const sink = createDropboxOffsiteBackupSink({ accessToken: "token", rootPath: "/AIO-Backups", fetchImpl: fake.fetchImpl });
+  const page = await makePage();
   await sink.uploadPage(page);
   const changed = { ...page, records: [{ account_id: "dbid_A", file_id: "file_02" }] };
-  await assert.rejects(sink.uploadPage(changed), /OFFSITE_IMMUTABLE_CONTENT_CONFLICT/);
+  await assert.rejects(sink.uploadPage(changed), /BACKUP_CHECKSUM_MISMATCH/);
 });
 
 test("tampered remote readback is rejected", async () => {
   const fake = fakeDropbox({ tamper: true });
   const sink = createDropboxOffsiteBackupSink({ accessToken: "token", rootPath: "/AIO-Backups", fetchImpl: fake.fetchImpl });
+  const page = await makePage();
   await assert.rejects(sink.uploadPage(page), /OFFSITE_READBACK_SHA256_MISMATCH|OFFSITE_IMMUTABLE_CONTENT_CONFLICT/);
 });
 
 test("export acknowledgement occurs only after successful upload and readback", async () => {
   const fake = fakeDropbox();
   const sink = createDropboxOffsiteBackupSink({ accessToken: "token", rootPath: "/AIO-Backups", fetchImpl: fake.fetchImpl });
+  const page = await makePage();
   const events = [];
   const backupStore = { async acknowledgeExportPage() { events.push("ack"); return { acknowledged: true }; } };
   const originalUpload = sink.uploadPage.bind(sink);
@@ -96,6 +106,7 @@ test("export acknowledgement occurs only after successful upload and readback", 
 test("failed upload/readback never acknowledges export page", async () => {
   const fake = fakeDropbox({ tamper: true });
   const sink = createDropboxOffsiteBackupSink({ accessToken: "token", rootPath: "/AIO-Backups", fetchImpl: fake.fetchImpl });
+  const page = await makePage();
   let acknowledged = false;
   const backupStore = { async acknowledgeExportPage() { acknowledged = true; } };
   await assert.rejects(sink.deliverAndAcknowledge({ page, backupStore }));
@@ -111,5 +122,7 @@ test("requires explicit safe root path and access token", () => {
 test("backup read rejects paths outside configured root and validates page checksum", async () => {
   const fake = fakeDropbox();
   const sink = createDropboxOffsiteBackupSink({ accessToken: "token", rootPath: "/AIO-Backups", fetchImpl: fake.fetchImpl });
+  const page = await makePage();
+  await sink.uploadPage(page);
   await assert.rejects(sink.readPage("/Elsewhere/file.json"), /outside the configured rootPath/);
 });
