@@ -40,7 +40,7 @@ function accountUpsert(db, accountId, cursor, now, state = "SYNCING") {
   [accountId, cursor, state, now]);
 }
 
-export function createD1DropboxStores({ db, clock = () => new Date().toISOString(), tokenFactory = () => crypto.randomUUID(), leaseTtlMs = 60_000 }) {
+export function createD1DropboxStores({ db, clock = () => new Date().toISOString(), tokenFactory = () => crypto.randomUUID(), leaseTtlMs = 300_000 }) {
   if (!db || typeof db.prepare !== "function" || typeof db.batch !== "function") throw new TypeError("A Cloudflare D1 binding is required");
   if (!Number.isSafeInteger(leaseTtlMs) || leaseTtlMs < 5_000) throw new TypeError("leaseTtlMs must be at least 5000");
 
@@ -154,7 +154,16 @@ export function createD1DropboxStores({ db, clock = () => new Date().toISOString
       ]);
       const acquired = await statement(db, "SELECT lease_token FROM sync_account_leases WHERE account_id=?", [accountId]).first();
       if (acquired?.lease_token !== token) throw new Error("ACCOUNT_LOCK_BUSY");
-      try { return await fn(); }
+      const renew = async () => {
+        const renewedAt = clock();
+        const renewedUntil = new Date(Date.parse(renewedAt) + leaseTtlMs).toISOString();
+        const result = await statement(db, `UPDATE sync_account_leases SET lease_expires_at=?
+          WHERE account_id=? AND lease_token=? AND lease_expires_at>?`,
+        [renewedUntil,accountId,token,renewedAt]).run();
+        if ((result?.meta?.changes ?? 0) !== 1) throw new Error("ACCOUNT_LOCK_LOST");
+        return renewedUntil;
+      };
+      try { return await fn({ renew }); }
       finally {
         await statement(db, "DELETE FROM sync_account_leases WHERE account_id=? AND lease_token=?", [accountId,token]).run();
       }
