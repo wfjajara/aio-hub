@@ -212,3 +212,32 @@ Bounded PostgreSQL 18 integration coverage exercises: authorization fail-closed 
 This is durable recovery-coordination and lease-reclaim evidence in an isolated PostgreSQL test database. It is NOT proof of a real operating-system process crash at every dispatch boundary, a production identity authority, live destination reconciliation, an actual backup restore, independent epoch rotation ceremony, or destination-side rejection of pre-restore fencing tokens. The restore test changes control state/epoch inside the isolated database; it is not a backup/restore drill.
 
 AUD9-01 remains OPEN/P0 for full crash/failover/restore and protected-destination fencing proof, engine/provider ratification and required reviews. AUD9-02 remains OPEN/P0 for live destination-native enforcement or a concrete approved idempotency-plus-authoritative-readback adapter, authenticated provider evidence, and destination owner approval. No production dispatch, merge or deployment is authorized.
+
+
+
+## Q. Governance and reviewer-readiness update — 2026-11-03
+
+### Authority reconciliation
+
+The CEO-approved `docs/governance/CEO-ENGINEERING-AUTHORITY-001.md` explicitly establishes CEO as interim Engineering/CTO decision authority until a CTO is formally created, designated and enabled. The earlier “CTO review OPEN” wording must not be interpreted as requiring an attestation from an uninstantiated CTO. CEO remains the final authority. This does not waive technical proof or independent OPS/Security review.
+
+### Review packets prepared
+
+- `docs/reviews/DIGITAL-OPS-01-ATTRIBUTABLE-REVIEW-PACKET-v1.0.md` — prepared with operational evidence scope, questions and attributable response requirements.
+- `docs/reviews/DIGITAL-SECURITY-01-INDEPENDENT-REVIEW-PACKET-v1.0.md` — prepared with threat/control review questions and independent attestation requirements.
+
+**Status of both packets:** PREPARED only. No named reviewer, attributable review, signature, attestation or homologation is claimed.
+
+### Current gate status
+
+| Gate | Status |
+|---|---|
+| CEO interim Engineering/CTO authority | ESTABLISHED — documentary authority read back |
+| OPS review | NOT RECEIVED |
+| Security/Risk independent review | NOT RECEIVED |
+| Orchestrator governance review | NOT RECEIVED |
+| AUD9-01 | OPEN/P0 |
+| AUD9-02 | OPEN/P0 |
+| Production/live destination authorization | NOT GRANTED |
+
+No reviewer identity has been invented. No external reviewer request was sent because no verified reviewer identity/team was recovered from repository evidence. No merge, deployment, paid provisioning, AWS access or external mutation occurred.
