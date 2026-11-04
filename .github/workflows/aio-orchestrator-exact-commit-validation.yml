@@ -34,8 +34,8 @@ jobs:
           echo "PASS: exact target source commit verified."
           {
             echo "## Exact-commit validation"
-            echo "- Workflow trigger commit: `${GITHUB_SHA}`"
-            echo "- Source commit tested: `${ACTUAL_SHA}`"
+            echo "- Workflow trigger commit: ${GITHUB_SHA}"
+            echo "- Source commit tested: ${ACTUAL_SHA}"
             echo "- Checkout equality: PASS"
           } >> "${GITHUB_STEP_SUMMARY}"
       - name: Pull isolated Node.js 22 runtime image
