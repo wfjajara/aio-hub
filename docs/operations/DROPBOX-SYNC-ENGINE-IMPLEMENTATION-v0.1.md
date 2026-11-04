@@ -18,13 +18,21 @@
 - Versioned JSON notification schema.
 - Offline Node test suite and GitHub Actions workflow.
 
-## Local test evidence
+## Local and CI test evidence
 
-- Runtime: Node.js v22.16.0.
+- Runtime: Node.js v22.16.0 locally; GitHub Actions Node 20.
 - Command: npm test.
-- Result: **19 passed, 0 failed, 0 skipped**.
-- Scope: isolated local test workspace populated from the feature-branch source readback. Tests exercise webhook challenge/signature/payload/queue failure, Node request adaptation, Dropbox API request/auth handling, cursor pagination/reset recovery, and idempotency.
-- This is local unit-test evidence, not a GitHub Actions run, Dropbox sandbox integration, live API test, or independent review. No Actions run is currently visible for this branch/PR.
+- Result: **19 passed, 0 failed, 0 skipped** locally; GitHub Actions run **41929387875** completed successfully with 19/19.
+- Scope: webhook challenge/signature/payload/queue failure, Node request adaptation, Dropbox API request/auth handling, cursor pagination/reset recovery, and idempotency.
+- This is unit-test evidence, not a Dropbox sandbox integration, live API test, Cloudflare deployment, or independent security review.
+
+## CEO decision — FREE-ONLY / Cloudflare Free candidate accepted (2026-11-04)
+
+- Cloudflare Workers Free + Queues + D1 is the accepted free platform candidate for the next implementation phase.
+- Paid plans, upgrades, paid trials, subscriptions, and financial commitments remain **NOT AUTHORIZED**. Any paid upgrade requires a separate evidence-based dossier and explicit CEO approval.
+- Use only free resources already available and open-source tools. If a free tier cannot meet security, integrity, durability, or recovery requirements, pause only the dependent function; do not weaken controls.
+- Cloudflare account access/provisioning is not available through the connected tools in this execution. No Cloudflare resource has been created, connected, or deployed.
+- The 24-hour Free Queue retention means the queue is transport, never the source of truth. Durable manifest/cursor/audit persistence, reconciliation, offsite export, and recovery after queue expiry must be proven before production.
 
 ## Safety constraints
 
@@ -33,17 +41,19 @@
 - The Vercel route returns 503 for POST until a real durable queue adapter and DROPBOX_APP_SECRET are configured.
 - The cursor worker requires a durable manifest store and per-account lock adapter; no in-memory fallback is provided.
 - No automatic destination writes, deletes, moves, canonical promotions, or cross-project merges.
-- No deployment or webhook activation is performed by this commit.
+- No production deployment or live webhook activation is performed.
 
 ## Remaining implementation gates
 
-1. Select/provision a durable queue and manifest store compatible with the ratified hosting environment. Neon remains excluded.
-2. Confirm Dropbox app ownership, app key/secret handling, least-privilege scopes, and account/namespace coverage.
-3. Implement concrete durable queue, cursor store, manifest store, and distributed account-lock adapters; connect token refresh securely.
-4. Run tests in a controlled sandbox with a test Dropbox app and a real durable backend.
-5. Validate webhook challenge, signature, pagination, retries, cursor reset, revocation, and independent readback.
-6. Obtain required CTO/security ratification and CEO approval before activating a live webhook or production deployment.
-7. Obtain CI execution evidence and independent code/security review before merge.
+1. Implement and unit-test the Cloudflare Worker webhook receiver using Web Crypto and Queue binding.
+2. Implement and test D1 schema/adapters for cursor, manifest, idempotency, durable account lock, and audit; ensure cursor advancement occurs only after durable page persistence.
+3. Make cursor-reset snapshot reconciliation safe across all pages; never tombstone entries from a partial snapshot.
+4. Add recovery/replay path independent of the 24-hour Queue retention; define and test offsite D1 export/restore.
+5. Validate Free-tier quotas against actual workload and growth, including retries and Queue operation accounting.
+6. Confirm Dropbox app ownership, OAuth/token refresh, least-privilege scopes, and account/namespace coverage.
+7. Run controlled sandbox tests with a test Dropbox app and real Free backend; verify challenge, HMAC, pagination, retries, reset, revocation, concurrency, and independent readback.
+8. Obtain CTO/security ratification and independent code review before any merge or live activation.
+9. Obtain explicit CEO approval before production deployment or live webhook activation.
 
 ## Test command
 
