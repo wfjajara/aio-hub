@@ -1,15 +1,39 @@
 /**
  * Provider-agnostic cursor worker.
- * persistPageAndAdvanceCursor must durably store entries and advance cursor atomically.
+ * Every page commit must durably persist manifest entries and cursor atomically.
+ * Incomplete reset snapshots are resumed from their last committed D1 checkpoint.
  */
 export async function processDropboxAccountChanges({ accountId, cursorStore, dropboxClient, manifestStore, lease, now = () => new Date().toISOString() }) {
   if (!accountId || !cursorStore || !dropboxClient || !manifestStore || !lease) throw new TypeError("Missing required cursor-worker dependency");
 
   return lease.withAccountLock(accountId, async () => {
-    let cursor = await cursorStore.get(accountId);
     let pages = 0;
     let entriesSeen = 0;
 
+    if (typeof manifestStore.getActiveSnapshot === "function") {
+      const active = await manifestStore.getActiveSnapshot(accountId);
+      if (active?.snapshotId) {
+        let firstPage;
+        try {
+          firstPage = active.cursor
+            ? await dropboxClient.listFolderContinue({ cursor: active.cursor })
+            : await dropboxClient.listFolder({ path: "", recursive: true });
+        } catch (error) {
+          if (!isCursorReset(error)) throw error;
+          const replacement = await manifestStore.beginSnapshot({ accountId, reason: "SNAPSHOT_CHECKPOINT_RESET", observedAt: now() });
+          firstPage = await dropboxClient.listFolder({ path: "", recursive: true });
+          const recovered = await drainSnapshot({ accountId, snapshot: replacement, firstPage, dropboxClient, manifestStore, now });
+          return { accountId, ...recovered, bootstrapped: true, recoveredFromReset: true, resumedSnapshot: true };
+        }
+        const resumed = await drainSnapshot({
+          accountId, snapshot: { snapshotId: active.snapshotId }, firstPage,
+          dropboxClient, manifestStore, now
+        });
+        return { accountId, ...resumed, bootstrapped: true, recoveredFromReset: true, resumedSnapshot: true };
+      }
+    }
+
+    let cursor = await cursorStore.get(accountId);
     if (cursor === null || cursor === undefined) {
       const initial = await dropboxClient.listFolder({ path: "", recursive: true });
       await manifestStore.persistPageAndAdvanceCursor({ accountId, entries: initial.entries ?? [], cursor: initial.cursor, observedAt: now(), bootstrap: true });
@@ -29,31 +53,11 @@ export async function processDropboxAccountChanges({ accountId, cursorStore, dro
       try {
         page = await dropboxClient.listFolderContinue({ cursor });
       } catch (error) {
-        if (error?.code === "RESET" || error?.error?.[".tag"] === "reset") {
-          const reset = await dropboxClient.listFolder({ path: "", recursive: true });
-          if (typeof manifestStore.beginSnapshot === "function" && typeof manifestStore.persistSnapshotPageAndAdvanceCursor === "function") {
-            const snapshot = await manifestStore.beginSnapshot({ accountId, reason: "CURSOR_RESET", observedAt: now() });
-            let current = reset, snapshotCursor = reset.cursor;
-            while (true) {
-              const hasMore = current.has_more === true;
-              await manifestStore.persistSnapshotPageAndAdvanceCursor({
-                accountId, snapshotId: snapshot.snapshotId, entries: current.entries ?? [],
-                cursor: current.cursor, hasMore, observedAt: now()
-              });
-              snapshotCursor = current.cursor; pages += 1; entriesSeen += (current.entries ?? []).length;
-              if (!hasMore) break;
-              current = await dropboxClient.listFolderContinue({ cursor: snapshotCursor });
-            }
-            cursor = snapshotCursor;
-          } else {
-            await manifestStore.reconcileSnapshotAndAdvanceCursor({ accountId, entries: reset.entries ?? [], cursor: reset.cursor, observedAt: now(), reason: "CURSOR_RESET" });
-            cursor = reset.cursor; pages += 1; entriesSeen += (reset.entries ?? []).length;
-            if (reset.has_more) {
-              const next = await drainContinue({ accountId, cursor, dropboxClient, manifestStore, now });
-              cursor = next.cursor; pages += next.pages; entriesSeen += next.entriesSeen;
-            }
-          }
-          return { accountId, pages, entriesSeen, cursor, bootstrapped: true, recoveredFromReset: true };
+        if (isCursorReset(error)) {
+          const snapshot = await manifestStore.beginSnapshot({ accountId, reason: "CURSOR_RESET", observedAt: now() });
+          const firstPage = await dropboxClient.listFolder({ path: "", recursive: true });
+          const recovered = await drainSnapshot({ accountId, snapshot, firstPage, dropboxClient, manifestStore, now });
+          return { accountId, ...recovered, bootstrapped: true, recoveredFromReset: true };
         }
         throw error;
       }
@@ -65,6 +69,32 @@ export async function processDropboxAccountChanges({ accountId, cursorStore, dro
     }
     return { accountId, pages, entriesSeen, cursor, bootstrapped: false };
   });
+}
+
+function isCursorReset(error) {
+  return error?.code === "RESET" || error?.error?.[".tag"] === "reset";
+}
+
+async function drainSnapshot({ accountId, snapshot, firstPage, dropboxClient, manifestStore, now }) {
+  let current = firstPage, cursor = null, pages = 0, entriesSeen = 0;
+  while (true) {
+    const hasMore = current.has_more === true;
+    await manifestStore.persistSnapshotPageAndAdvanceCursor({
+      accountId, snapshotId: snapshot.snapshotId, entries: current.entries ?? [],
+      cursor: current.cursor, hasMore, observedAt: now()
+    });
+    cursor = current.cursor; pages += 1; entriesSeen += (current.entries ?? []).length;
+    if (!hasMore) break;
+    try {
+      current = await dropboxClient.listFolderContinue({ cursor });
+    } catch (error) {
+      if (!isCursorReset(error)) throw error;
+      const replacement = await manifestStore.beginSnapshot({ accountId, reason: "SNAPSHOT_PAGE_CURSOR_RESET", observedAt: now() });
+      snapshot = replacement;
+      current = await dropboxClient.listFolder({ path: "", recursive: true });
+    }
+  }
+  return { pages, entriesSeen, cursor };
 }
 
 async function drainContinue({ accountId, cursor, dropboxClient, manifestStore, now }) {
