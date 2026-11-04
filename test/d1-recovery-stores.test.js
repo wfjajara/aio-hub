@@ -3,14 +3,15 @@ import assert from "node:assert/strict";
 import { createD1RecoveryStores, replayPendingDropboxNotifications, reconcileRegisteredDropboxAccounts } from "../src/adapters/d1-recovery-stores.js";
 
 function fakeD1({ first = null, all = [] } = {}) {
+  const allCalls = [];
   return {
-    batches: [], runs: [], allCalls: [],
+    batches: [], runs: [], allCalls,
     prepare(sql) {
       return {
         sql, values: [],
         bind(...values) { this.values = values; return this; },
         async first() { return typeof first === "function" ? first(this.sql,this.values) : first; },
-        async all() { this.allCalls.push({sql:this.sql,values:this.values}); return { results: typeof all === "function" ? all(this.sql,this.values) : all }; },
+        async all() { allCalls.push({sql:this.sql,values:this.values}); return { results: typeof all === "function" ? all(this.sql,this.values) : all }; },
         async run() { this.runs.push({sql:this.sql,values:this.values}); return { success:true,meta:{changes:1} }; }
       };
     },
