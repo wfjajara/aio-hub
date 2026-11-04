@@ -27,3 +27,6 @@ CREATE TABLE IF NOT EXISTS sync_recovery_sessions (
 );
 CREATE INDEX IF NOT EXISTS idx_recovery_sessions_account
   ON sync_recovery_sessions(account_id, started_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_recovery_one_active_restore
+  ON sync_recovery_sessions(account_id)
+  WHERE mode='RESTORE' AND state='RUNNING';
