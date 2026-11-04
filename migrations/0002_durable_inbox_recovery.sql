@@ -30,3 +30,14 @@ CREATE INDEX IF NOT EXISTS idx_recovery_sessions_account
 CREATE UNIQUE INDEX IF NOT EXISTS idx_recovery_one_active_restore
   ON sync_recovery_sessions(account_id)
   WHERE mode='RESTORE' AND state='RUNNING';
+
+CREATE TABLE IF NOT EXISTS sync_recovery_table_progress (
+  session_id TEXT NOT NULL,
+  table_name TEXT NOT NULL CHECK (table_name IN ('accounts','snapshots','manifest','idempotency','audit','inbox')),
+  last_key TEXT,
+  page_count INTEGER NOT NULL DEFAULT 0,
+  is_complete INTEGER NOT NULL DEFAULT 0 CHECK (is_complete IN (0,1)),
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (session_id, table_name),
+  FOREIGN KEY (session_id) REFERENCES sync_recovery_sessions(session_id) ON DELETE CASCADE
+);
