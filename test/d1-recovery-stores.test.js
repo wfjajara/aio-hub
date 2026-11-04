@@ -130,7 +130,7 @@ test("restore records accounts-first progress atomically and rejects untrusted c
     },
     async batch(statements){
       batches.push(statements);
-      if(statements.some((x)=>x.sql.includes("INSERT OR REPLACE INTO sync_accounts"))) accountExists=true;
+      if(statements.some((x)=>x.sql.includes("INTO sync_accounts"))) accountExists=true;
       return statements.map(()=>({success:true,meta:{changes:1}}));
     }
   };
