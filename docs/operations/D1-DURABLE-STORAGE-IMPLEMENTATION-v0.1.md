@@ -1,6 +1,6 @@
 # AIO Digital Office — D1 Durable Storage Layer v0.1
 
-**Status:** CODE IMPLEMENTED; CI VERIFIED 37/37; NO LIVE D1 DATABASE OR CLOUDFLARE ACCOUNT CONNECTED.  
+**Status:** CODE IMPLEMENTED; CI VERIFIED 38/38; NO LIVE D1 DATABASE OR CLOUDFLARE ACCOUNT CONNECTED.  
 **Branch:** `feat/dropbox-sync-engine-readonly-v0.1`  
 **PR:** https://github.com/wfjajara/aio-hub/pull/7  
 **Policy:** Cloudflare Free-only; no paid plan, no Neon, no production activation.
@@ -8,15 +8,15 @@
 ## Implemented artifacts
 
 - `migrations/0001_dropbox_sync.sql`: D1 schema for per-account cursors/state, file manifest, idempotency ledger, account leases, snapshot generations/checkpoints, and append-only audit events.
-- `src/adapters/d1-dropbox-stores.js`: Cloudflare D1 binding adapter exposing cursor store, manifest store, and per-account lease.
+- `src/adapters/d1-dropbox-stores.js`: Cloudflare D1 binding adapter exposing cursor store, manifest store, per-account lease, and token-scoped lease renewal (5-minute default TTL, renewed during page processing).
 - `src/dropbox/cursor-worker.js`: cursor-reset recovery stages all recursive snapshot pages. Stale manifest entries are tombstoned only in the final snapshot page transaction; a partial snapshot cannot trigger tombstones.
 - `test/d1-dropbox-stores.test.js`: adapter contract tests for D1 batch composition, validation-before-write, and final-page-only snapshot tombstoning.
 - `test/cursor-reset-snapshot.test.js`: multi-page reset recovery test proving the finalization boundary.
 
 ## Test evidence
 
-- GitHub Actions run **41932670370** (#54), job `unit-tests` SUCCESS; log readback: **37 passed, 0 failed, 0 skipped** on Node 20.
-- Additional coverage proves an interrupted reset snapshot resumes from its last durable cursor checkpoint. The prior test-compatibility failure was corrected before this successful run.
+- GitHub Actions run **41932989496** (#59), job `unit-tests` SUCCESS; log readback: **38 passed, 0 failed, 0 skipped** on Node 20.
+- Coverage includes interrupted snapshot resume from its last durable cursor checkpoint and token-scoped D1 lease renewal.
 - These are offline contract/unit tests using a fake D1 binding, not a live D1 integration test.
 
 ## Integrity model
@@ -25,7 +25,7 @@
 2. Per-account leases use a conditional upsert and an unguessable lease token; release is token-scoped.
 3. A cursor reset opens a new snapshot generation. Every page updates `seen_generation` and persists `last_cursor` in the snapshot row together with manifest changes and the account cursor. An interrupted snapshot resumes from that checkpoint; a newly reset checkpoint aborts the stale generation and starts a new one. Only the final page atomically tombstones older unseen manifest rows and marks the snapshot complete.
 4. The Queue remains transport only. D1 is the intended durable state store.
-5. No in-memory fallback is introduced.
+5. Per-account lease has a 5-minute default TTL and is renewed before page fetch/commit; renewal fails closed if the lease token is lost. No in-memory fallback is introduced.
 
 ## Boundaries and remaining verification
 
