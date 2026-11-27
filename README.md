@@ -1,41 +1,47 @@
 # AIO Hub
 
-AIO Hub is the command center within the AIO Digital Office. It is a dedicated, private repository for the Hub's architecture, governance contracts, technical decisions, and implementation work.
+Private institutional governance and authority repository for AIO Digital Office.
 
-## Project status
+## Purpose
 
-- Repository: initialized as a dedicated private repository.
-- Canonical project: AIO Hub, within AIO Digital Office.
-- Current workstream: AUD9-01 — reservation and fencing for coordinated execution.
-- Architecture and technology decisions: under CTO review; no stack or persistence engine is ratified by this repository initialization.
-- Runtime, backend, authentication, persistence, integrations, deployment, and production operation: not established by this commit.
+AIO Hub is the transversal institutional authority and intelligence layer of the AIO ecosystem. It maintains institutional mandates, policies, governance contracts, requirements, approval gates, human approvals, traceability, observability, and cross-ecosystem coordination.
 
-## Authority and boundaries
+AIO Hub is not the operational task dispatcher, Run scheduler, or execution orchestrator.
 
-- The CEO retains approval authority for strategy, budget, legal/risk, external publication, permissions, and other reserved decisions.
-- The Central Orchestrator remains the sole orchestration authority.
-- Jarvis is an assistant interface; it does not replace the Orchestrator or approve critical actions.
-- No production credentials, secrets, personal data, or live operational datasets belong in this repository.
-- A document or repository commit is not authorization to deploy, incur spend, connect services, migrate data, or execute live operations.
+## Authority boundaries
 
-## Repository map
+- **CEO:** final human authority for reserved strategy, budget, legal/risk, external publication, sensitive permissions, production, and other reserved decisions.
+- **AIO Hub:** institutional governance, mandates, policy, contracts, requirements, approval gates, auditability, and coordination.
+- **Paperclip:** selected operational control plane for agent tasks, assignments, Runs, and execution tracking, within AIO-defined authority, scope, and permissions.
+- **Specialized tools and agents:** perform bounded work under approved contracts and delegated permissions; they do not acquire institutional authority.
+- **Ecosystem Portal:** provides entry and navigation; it does not independently grant permissions or replace source systems.
 
-- `docs/` — architecture, governance, contracts, and decision records.
-- `docs/governance/GESTAO-INTELIGENTE-GOVERNANCE-PACK-v1.0.md` — approved integrated governance and control pack for the Gestão Inteligente department; documentary approval only, with technical implementation and concrete parameterization tracked separately.
-- `docs/decisions/` — Architecture Decision Records (ADRs), including explicit status and approval state.
-- `docs/operations/` — operational protocols, verification, and runbooks.
-- `docs/audit/` — audit findings and evidence references.
-- `schemas/` — versioned data contracts and schemas; only ratified schemas may be treated as normative.
-- `tests/` — fixtures and tests; test results must identify the environment and evidence.
+There must be one effective operational dispatcher for a given Run. Paperclip's operational role does not make it the institutional authority. AIO Hub's institutional role does not make it the operational dispatcher.
+
+## Repository scope
+
+- Institutional architecture and governance contracts.
+- Authority and decision matrices.
+- Requirements, policy, approval, and evidence gates.
+- Agent/tool mandates and boundaries.
+- Audit, traceability, observability, and decision records.
+- Interface and integration contracts.
+- Operational-control-plane boundary specifications.
+
+Project-specific canonical records remain in their source systems. AIO Hub may index and coordinate access but must not silently replace them.
+
+## Current status and limitations
+
+This repository contains architecture, governance, decision, operations, audit, schema, and test materials. Their presence does not establish that a backend, dispatcher, authentication system, database, workflow runtime, integration, or production service is implemented or operational.
+
+The AUD9-01 and AUD9-02 blockers recorded in the project architecture baseline remain subject to their own evidence-based closure. This README does not ratify an architecture version, freeze schemas, approve a technology stack, or declare implementation readiness.
 
 ## Working rules
 
-1. Preserve history; prefer additive, reviewable changes.
-2. Distinguish proposed, drafted, approved, implemented, tested, and verified states.
-3. Every technical decision must record its owner, rationale, alternatives, consequences, and approval state.
-4. Fail closed when ownership, fencing, destination behavior, or execution outcome is uncertain.
-5. Never claim a test, integration, deployment, or synchronization without recorded evidence.
-
-## Initial scope
-
-This first commit establishes repository identity and documentation structure only. It does not implement a backend, reservation service, fencing mechanism, dispatcher, authentication, database, CI workflow, or deployment pipeline.
+1. Preserve history, IDs, original evidence, and version lineage.
+2. Distinguish proposed, drafted, approved, implemented, tested, verified, and synced states.
+3. Every technical decision records owner, rationale, alternatives, consequences, and approval state.
+4. Fail closed when ownership, identity, authorization, fencing, destination behavior, or execution outcome is uncertain.
+5. Do not claim tests, integrations, deployment, or synchronization without evidence tied to the exact commit and environment.
+6. No production credentials, secrets, personal data, or live operational datasets belong in this repository.
+7. No paid service, external integration, production deployment, or irreversible action is authorized by a repository commit alone.
