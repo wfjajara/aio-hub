@@ -1,0 +1,41 @@
+name: SEC-REV-001 PostgreSQL generation integration
+on:
+  push:
+    branches:
+      - fix/sec-rev-001-immediate-revocation
+    paths:
+      - "db/migrations/**"
+      - "src/p0/**"
+      - "tests/p0/**"
+      - ".github/workflows/sec-rev-001-generation.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  postgres18:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: aio_test
+          POSTGRES_USER: aio_test
+          POSTGRES_DB: aio_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U aio_test -d aio_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      P0_DATABASE_URL: postgres://aio_test:aio_test@localhost:5432/aio_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install test dependency
+        run: npm install --no-save pg
+      - name: Run P0 integration suite
+        run: npm run test:p0

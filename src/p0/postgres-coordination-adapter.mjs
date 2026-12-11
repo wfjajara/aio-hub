@@ -287,7 +287,7 @@ export class PostgresCoordinationAdapter {
                 c.contract_version AS command_contract_version,c.contract_sha256 AS command_contract_sha256,
                 dc.destination_id AS contract_destination_id,dc.operation AS contract_operation,
                 dc.version AS persisted_contract_version,dc.approval_state,dc.contract_document,
-                dc.contract_sha256 AS persisted_contract_sha256,dc.fencing_mode
+                dc.contract_sha256 AS persisted_contract_sha256,dc.fencing_mode,dc.authorization_generation
          FROM outbox o
          JOIN commands c ON c.command_id=o.command_id
          JOIN destination_contracts dc ON dc.contract_id=$3
@@ -368,12 +368,12 @@ export class PostgresCoordinationAdapter {
         `INSERT INTO dispatch_attempts(
           attempt_id,outbox_id,attempt_number,worker_id,destination_id,operation,
           idempotency_key,payload_sha256,contract_id,contract_version,contract_sha256,
-          fencing_generation,authority_epoch,state)
+          fencing_generation,authority_epoch,authorization_generation,state)
          SELECT $1,o.outbox_id,$2,$3,o.destination_id,o.operation,o.idempotency_key,
-                o.payload_sha256,$4,$5,$6,$7,$8,'INTENT'
-         FROM outbox o WHERE o.outbox_id=$9`,
+                o.payload_sha256,$4,$5,$6,$7,$8,$9,'INTENT'
+         FROM outbox o WHERE o.outbox_id=$10`,
         [attemptId,sequence.rows[0].next_attempt,workerId,b.outbox_contract_id,
-          contractVersion,contractSha256,fencingGeneration,authorityEpoch,outboxId]
+          contractVersion,contractSha256,fencingGeneration,authorityEpoch,b.authorization_generation,outboxId]
       );
       await client.query(
         `INSERT INTO execution_events(event_id,correlation_id,event_type,aggregate_type,aggregate_id,
@@ -384,7 +384,7 @@ export class PostgresCoordinationAdapter {
       );
       await client.query("COMMIT");
       return Object.freeze({authorized:true,attemptId,attemptNumber:sequence.rows[0].next_attempt,
-        contractId,contractVersion,contractSha256,destinationId:b.destination_id,
+        contractId,contractVersion,contractSha256,authorizationGeneration:Number(b.authorization_generation),destinationId:b.destination_id,
         operation:b.operation,fencingMode:b.fencing_mode});
     } catch (error) {
       try { await client.query("ROLLBACK"); } catch {}
