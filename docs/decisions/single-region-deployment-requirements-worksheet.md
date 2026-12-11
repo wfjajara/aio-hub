@@ -1,7 +1,7 @@
-# AIO Hub — Single-Region Deployment Requirements Worksheet v0.1
+# AIO Hub — Single-Region Deployment Requirements Worksheet v0.2
 
-- **Status:** WORKING DOCUMENT — CEO DIRECTION RECORDED — REQUIREMENTS NOT YET RATIFIED
-- **Date:** 2026-10-30
+- **Status:** WORKING DOCUMENT — BASELINE REQUIREMENTS RECORDED — NOT RATIFIED
+- **Date:** 2026-12-06
 - **Scope:** AUD9-01 / ADR-001
 - **Decision owner:** CEO
 - **Technical role accountable when implemented:** CTO digital role
@@ -15,24 +15,27 @@ The CEO has directed that the initial AIO Hub deployment target be **single-regi
 
 This worksheet converts the single-region direction into explicit inputs required before ADR-001 can be concretely ratified. It does not fill unknown values by assumption and does not authorize purchasing, account creation, credential issuance, infrastructure provisioning, integration, testing against live systems, migration, deployment, or production operation.
 
+The values below are the first explicit baseline supplied for planning.
+They remain assumptions until the CEO or delegated ratification authority approves them.
+
 ## 3. Required requirements register
 
 | ID | Requirement | Current value | Required evidence / decision | Responsible digital role |
 |---|---|---|---|---|
-| SR-01 | Geographic region | UNDECIDED | Latency, data residency, legal and provider availability analysis; CEO selection | CTO proposes; Security/Risk reviews; CEO decides |
+| SR-01 | Geographic region | **Brazil South** | Verify provider support, availability zones, data residency and latency; CEO ratifies | CTO proposes; Security/Risk reviews; CEO decides |
 | SR-02 | Hosting/provider | UNDECIDED | Comparable architecture, support, portability, security and cost evidence | CTO proposes; CEO decides |
 | SR-03 | Database engine/version | UNDECIDED; PostgreSQL 18 is preliminary baseline candidate | Concrete version/configuration, constraints, transaction semantics, HA and restore proof plan | CTO proposes; CEO ratifies |
-| SR-04 | Availability objective | UNDECIDED | Target service availability and permitted maintenance window | OPS proposes; CEO approves |
+| SR-04 | Availability objective | UNDECIDED | Derive an availability target from RTO/RTO and regional-outage posture | OPS proposes; CEO approves |
 | SR-05 | Regional failure posture | UNDECIDED | Recovery mode, manual fallback, acceptable downtime and decision authority | CTO + OPS; CEO approves |
-| SR-06 | RPO | UNDECIDED | Maximum acceptable data loss, with rationale and measurable backup/replication design | CTO + OPS propose; CEO approves |
-| SR-07 | RTO | UNDECIDED | Maximum acceptable recovery time, with tested restoration procedure | CTO + OPS propose; CEO approves |
-| SR-08 | Workload profile | UNKNOWN | Expected jobs/day, peak concurrent contenders, write rate, payload size, retention and burst profile | Product/Operations role when implemented; CEO confirms business assumptions |
+| SR-06 | RPO | **15 minutes** | Measurable backup/replication design that preserves data and fencing epoch monotonicity | CTO + OPS propose; CEO approves |
+| SR-07 | RTO | **60 minutes** | Tested restoration procedure that restores the coordination authority safely | CTO + OPS propose; CEO approves |
+| SR-08 | Workload profile | **1,000 operations/day; 10 reservations simultaneously** | Confirm payload size, write rate, burst profile and retention | Product/Operations role when implemented; CEO confirms business assumptions |
 | SR-09 | HA topology inside one region | UNDECIDED | Failure-domain separation, quorum/replica design, single-node failure behavior and cost | CTO proposes; Security/Risk and OPS review |
 | SR-10 | Backup/PITR | UNDECIDED | Backup frequency, retention, encryption, restore point, immutable/offsite copy and restore test | CTO + Security/Risk + OPS |
 | SR-11 | Fencing epoch recovery | OPEN | Demonstrate monotonic generation across failover, restore, replay and environment cloning; no token resurrection | Engineering + CTO |
 | SR-12 | Observability and audit retention | UNDECIDED | Metrics, alerts, trace retention, tamper resistance, access controls and cost | OPS + Security/Risk |
 | SR-13 | Security baseline | UNDECIDED | Identity, least privilege, secret management, encryption, network boundaries, incident response | Security/Risk |
-| SR-14 | Monthly cost ceiling | UNDECIDED | Itemized estimate for compute, database, backups, networking, observability, support and contingency | CFO digital role when implemented; CEO approves |
+| SR-14 | Monthly cost ceiling | **USD 100/month** | Itemized estimate for compute, HA database, backups, networking, observability, support and contingency; taxes and usage variance must be identified | CFO digital role when implemented; CEO approves |
 | SR-15 | Operator capacity | UNKNOWN | Who/which implemented digital role handles incidents, upgrades, restores and on-call escalation | CEO confirms operating model |
 | SR-16 | Destination compatibility | OPEN — AUD9-02 SEPARATE | Per-operation DestinationContract, stale-token rejection or idempotency plus authoritative readback | Destination owner + Security/Risk |
 
@@ -64,11 +67,13 @@ This worksheet converts the single-region direction into explicit inputs require
 | Decision | Status |
 |---|---|
 | Initial topology is single-region | **CEO DIRECTION RECORDED** |
-| Geographic region | NOT DECIDED |
+| Geographic region | **BASELINE: Brazil South — NOT RATIFIED** |
 | Provider/hosting | NOT DECIDED |
 | Database engine | NOT SELECTED; PostgreSQL 18 remains preliminary candidate |
-| HA/RPO/RTO/availability | NOT DEFINED |
-| Workload and cost ceiling | NOT DEFINED |
+| RPO/RTO | **RPO 15 minutes; RTO 60 minutes — NOT RATIFIED** |
+| Availability objective | NOT DEFINED |
+| Workload | **1,000 operations/day; 10 reservations simultaneously — NOT RATIFIED** |
+| Monthly cost ceiling | **USD 100/month — NOT RATIFIED** |
 | Fencing implementation | NOT IMPLEMENTED / NOT TESTED |
 | Destination contracts | AUD9-02 OPEN, separate blocker |
 | ADR-001 ratification | BLOCKED — requirements and technical proof incomplete |
