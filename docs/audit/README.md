@@ -10,8 +10,8 @@ Each finding should include a stable ID, severity, scope, source, observation, i
 
 Keep `AUD9-02` separate. Do not merge it with AUD9-01; its destination-contract and owner-ratification dependencies are distinct.
 
-## Security audit register
+## Security inventory references
 
-- [AIO Universal Security Layer — Initial Security Inventory 001](SECURITY-INVENTORY-001.md) — preliminary, evidence-bounded inventory created 2026-11-01. Records initial repository/platform scope, AIO Prop Control Plane findings SEC-AIO-001 through SEC-AIO-007, remediation order, limitations and readback status. This is not a completion or security certification.
-
-- [AIO Universal Security Layer — Security Inventory Addendum 001](SECURITY-INVENTORY-ADDENDUM-001.md) — additional AIO Prop CI/CD findings SEC-AIO-008 and SEC-AIO-009, including account-creating production E2E and dependency/security-gate consistency. Source review only; no workflow executed.
+- [AIO Universal Security Layer — Initial Security Inventory 001](SECURITY-INVENTORY-001.md) — auditoria preliminar e limitada às evidências inspecionadas em 2026-11-01.
+- [Security Inventory Addendum 001](SECURITY-INVENTORY-ADDENDUM-001.md) — achados adicionais de CI/CD; remediação e validação permanecem pendentes.
+- [AIO Hub follow-up clarification — 2026-11-04](SECURITY-INVENTORY-AIO-HUB-FOLLOWUP-2026-11-04.md) — esclarece a diferença entre o snapshot histórico e as evidências posteriores da branch.

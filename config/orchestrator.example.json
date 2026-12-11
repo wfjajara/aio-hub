@@ -1,0 +1,8 @@
+{
+  "agent": { "id": "AIO-AGENT-ORCH-001", "version": "1.0", "status": "ISOLATED_TEST" },
+  "authority": { "humanAuthority": "CEO", "defaultDecision": "DENY", "allowSelfPermissionElevation": false },
+  "runtime": { "mode": "local", "modelProvider": "none", "externalExecutionEnabled": false },
+  "permissions": { "maximumDefaultLevel": "P2", "productionDeployment": false, "financialTransactions": false, "externalPublication": false, "destructiveOperations": false },
+  "memory": { "mode": "read-only", "provider": "fixture", "storeSecrets": false },
+  "audit": { "mode": "append-only", "destination": "local-test-workspace" }
+}

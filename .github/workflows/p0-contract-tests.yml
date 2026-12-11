@@ -1,0 +1,35 @@
+name: P0 Contract Tests
+
+on:
+  pull_request:
+    paths:
+      - "src/p0/**"
+      - "tests/p0/**"
+      - "db/migrations/**"
+      - "package.json"
+      - ".github/workflows/p0-contract-tests.yml"
+  push:
+    branches:
+      - "feat/aio-hub-durable-vertical-slice-001"
+    paths:
+      - "src/p0/**"
+      - "tests/p0/**"
+      - "db/migrations/**"
+      - "package.json"
+      - ".github/workflows/p0-contract-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  p0-contract-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run P0 contract tests
+        run: npm run test:p0

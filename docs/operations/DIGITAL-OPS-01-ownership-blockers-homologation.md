@@ -64,3 +64,26 @@ DIGITAL-OPS-01 may be marked HOMOLOGATED only when all applicable items have att
 - Homologation criteria: documented; not met.
 - P0 blockers remain open.
 - No live test, deployment, external side effect, purchase, provision, migration or production restart occurred.
+
+
+
+## 6. Governance authority clarification — CEO Engineering Authority 001
+
+The repository contains the CEO-approved record `docs/governance/CEO-ENGINEERING-AUTHORITY-001.md` (effective 2026-10-31). It explicitly establishes that until a CTO human or agent is formally created, designated and enabled, the CEO directly holds Engineering/CTO decision authority. Therefore the earlier checklist item “CTO validates...” must not be interpreted as a pending signature from a nonexistent/undesignated CTO or as a blocker requiring a new CEO approval.
+
+For the current interim governance state:
+- CEO performs the reserved technical decision/ratification function and remains final authority.
+- A separate attributable OPS review is still required for operational acceptance.
+- A separate attributable Security/Risk review is still required for independent control assessment.
+- Engineering implementation/test evidence remains independently required; CEO authority does not convert design into proof.
+- The Orchestrator may track dependencies but cannot self-attest independent reviews.
+
+## 7. Review packet preparation — 2026-11-03
+
+Prepared, committed and readback-verifiable review aids:
+- `docs/reviews/DIGITAL-OPS-01-ATTRIBUTABLE-REVIEW-PACKET-v1.0.md`
+- `docs/reviews/DIGITAL-SECURITY-01-INDEPENDENT-REVIEW-PACKET-v1.0.md`
+
+Both packets define evidence scope, review questions, mandatory attributable response fields and explicit non-production limits. They are PREPARED only; they do not constitute review, attestation, staffing, role activation or homologation.
+
+**Current review disposition:** CEO interim technical authority is established by the controlling authority record. OPS review = NOT RECEIVED. Security/Risk independent review = NOT RECEIVED. DIGITAL-OPS-01 remains NOT HOMOLOGATED; AUD9-01/AUD9-02 remain OPEN/P0.

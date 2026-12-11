@@ -143,3 +143,101 @@ This is an engine-neutral documentary proposal, not CTO sign-off, schema freeze,
 | AUD9-01 closure | BLOCKED | Implementation, tests, reviews and ratification remain outstanding |
 
 This package is documentary only. It does not establish operational readiness, does not authorize live tests or production use, and does not close AUD9-01 or AUD9-02. No runtime or external side effect was created or executed.
+
+
+## L. Evidence reconciliation — 2026-10-31
+
+| Criterion | Status | Evidence / remaining condition |
+|---|---|---|
+| PostgreSQL 18 integration workflow execution | PASS — BOUNDED TEST SCOPE | GitHub Actions run 41185389908; successful run for migration/readback, concurrent reservation, same-key retry convergence, lease-expiry fencing generation, RESTORE_LOCKED and changed-intent rejection |
+| Workflow trigger configuration | VERIFIED — AUTOMATIC AND MANUAL | .github/workflows/postgres18-integration.yml includes workflow_dispatch, pull_request and branch-scoped push; prior manual-only description is superseded |
+| Contract-gated dispatch | OPEN | Persisted approved-contract loading and exact version/digest binding not demonstrated in dispatch gate |
+| External destination fencing / authoritative readback | OPEN | No destination-side enforcement or authenticated readback evidence |
+| Crash recovery, backup restore and independent epoch rotation | OPEN / NOT PROVEN | No destructive recovery evidence in the cited run |
+
+The successful PostgreSQL 18 run is bounded evidence and does not close AUD9-01 or AUD9-02. AUD9-01 remains OPEN/BLOCKER; AUD9-02 remains independently OPEN/P0. No production or external dispatch authorization is implied.
+
+
+## M. Dispatch-gate PostgreSQL 18 evidence — 2026-10-31
+
+| Criterion | Status | Evidence / remaining condition |
+|---|---|---|
+| Persisted contract gate: exact binding, approval, digest and destination/operation | PASS — ISOLATED INTEGRATION TEST | `lockDispatchForContract()` PostgreSQL 18 integration test |
+| Suspended/revoked contract and concurrent revocation | PASS — ISOLATED INTEGRATION TEST | Rejection and serialization tests in the dispatch-gate suite |
+| Expired worker claim and expired authority lease | PASS — POSTGRESQL 18 CI | Run 41187162864; each rejection asserts no dispatch-attempt row |
+| Unknown provider outcome / retry blocked | PASS — ISOLATED TEST VERIFIER | Unknown outcome remains unresolved and blocks retry |
+| P0 and runtime regression | PASS | Runs 41187162822 and 41187162913 |
+| Destination-native fencing and authenticated provider readback | OPEN | Live destination integration not demonstrated |
+| Crash recovery and independent restore/epoch rotation | OPEN | Full external recovery protocol not demonstrated |
+
+These results prove only the named isolated test scenarios. AUD9-01 and AUD9-02 remain OPEN/P0; no production dispatch or external effect is authorized.
+
+## N. Protected destination sandbox payload integrity — 2026-10-31
+
+| Criterion | Status | Evidence / remaining condition |
+|---|---|---|
+| Recompute canonical SHA-256 from supplied payload before in-memory effect | PASS — ISOLATED TEST | Commit 6db39952723c436561f43c1c0ccb06f2a6635627; forged digest rejected before effect write |
+| Snapshot payload before storage and isolate caller mutation | PASS — ISOLATED TEST | Commit afe16a9056a50530cf1b56a4f2779a2089da0c3e; structuredClone snapshot |
+| Prevent mutation through in-memory readback object | PASS — ISOLATED TEST | Commit afe16a9056a50530cf1b56a4f2779a2089da0c3e; recursive freeze and mutation regression test |
+| P0 contract, runtime and PostgreSQL 18 CI for latest commit | PASS | Runs 41187665031, 41187665083, 41187665023; all SUCCESS |
+| Destination-native atomic fencing / authenticated provider readback | OPEN | Sandbox is process-local and not a real destination adapter |
+
+This is bounded conformance-model evidence only. It does not establish durable or distributed storage, a remote effect boundary, destination-native fencing, authenticated readback, crash recovery or exactly-once effects. AUD9-01 and AUD9-02 remain OPEN/P0.
+
+
+## O. Evidence reconciliation — 2026-10-31 (latest verified branch snapshot)
+
+This addendum supersedes only earlier status statements that conflict with the bounded implementation and CI evidence below. Historical entries remain preserved as historical snapshots.
+
+| Control | Latest verified state | Boundary / remaining proof |
+|---|---|---|
+| PostgreSQL durable coordination reference | IMPLEMENTED IN BRANCH | Migrations and adapter code exist; no production database/provider is provisioned or selected. |
+| Contract-bound dispatch authorization | IMPLEMENTED + ISOLATED POSTGRESQL 18 TESTED | Exact persisted contract binding, approval, version/digest, destination/operation, worker claim and authority lease checks are exercised in the integration harness. |
+| Dispatch claim clock | CORRECTED | Claim validity is projected using PostgreSQL `clock_timestamp()`; application-host clock is not used for this authorization check. |
+| Protected payload integrity | IMPLEMENTED IN IN-MEMORY SANDBOX + TESTED | Canonical SHA-256 is recomputed from a cloned snapshot; caller/readback mutation is prevented in the sandbox only. |
+| CI at commit `c4ed59334ca46270193a833654ac5316289d09c3` | PASS | P0 Contract Tests, Runtime Tests and PostgreSQL 18 Integration all report SUCCESS in GitHub Actions. |
+| Destination-native fencing / authenticated provider readback | OPEN / NOT PROVEN | No real destination adapter with atomic fence enforcement and authenticated authoritative readback is evidenced. |
+| Crash recovery / backup restore / independent epoch rotation | OPEN / NOT PROVEN | Recovery-ownership rules are currently a pure model; no destructive durable recovery test proves process-crash and restored-database safety. |
+| Reviews, infrastructure selection and ratification | OPEN | OPS, Security/Risk and Orchestrator attributable reviews; provider/region/engine selection and CEO ratification remain outstanding. |
+
+The successful CI snapshot proves only the checked-in test suites, not a deployed PostgreSQL service, cloud hosting, live provider integration, remote exactly-once effects or production readiness. AUD9-01 remains OPEN/P0. AUD9-02 remains an independent OPEN/P0 blocker. No merge, deployment, provisioning or external dispatch is authorized.
+
+
+## P. Recovery implementation evidence refinement — 2026-10-31
+
+The earlier statement that recovery ownership was only a pure model is incomplete for the current branch and is superseded by this addendum. The branch contains migration `004_durable_recovery_ownership.sql` and PostgreSQL adapter methods `acquireRecoveryOwnership()`, `assertRecoveryOwnershipCurrent()`, and `releaseRecoveryOwnership()`.
+
+Bounded PostgreSQL 18 integration coverage exercises: authorization fail-closed through an injected test authorizer; one live owner per attempt; expiry/takeover with generation increment; stale-owner rejection; refusal to release before terminal outcome; revalidation of the recovery lease after the evidence-verifier call; verified terminal finalization in the isolated test verifier; release and persisted ownership history. The suite also exercises outbox claim reclamation after lease expiry by a replacement worker while confirming one durable command remains.
+
+This is durable recovery-coordination and lease-reclaim evidence in an isolated PostgreSQL test database. It is NOT proof of a real operating-system process crash at every dispatch boundary, a production identity authority, live destination reconciliation, an actual backup restore, independent epoch rotation ceremony, or destination-side rejection of pre-restore fencing tokens. The restore test changes control state/epoch inside the isolated database; it is not a backup/restore drill.
+
+AUD9-01 remains OPEN/P0 for full crash/failover/restore and protected-destination fencing proof, engine/provider ratification and required reviews. AUD9-02 remains OPEN/P0 for live destination-native enforcement or a concrete approved idempotency-plus-authoritative-readback adapter, authenticated provider evidence, and destination owner approval. No production dispatch, merge or deployment is authorized.
+
+
+
+## Q. Governance and reviewer-readiness update — 2026-11-03
+
+### Authority reconciliation
+
+The CEO-approved `docs/governance/CEO-ENGINEERING-AUTHORITY-001.md` explicitly establishes CEO as interim Engineering/CTO decision authority until a CTO is formally created, designated and enabled. The earlier “CTO review OPEN” wording must not be interpreted as requiring an attestation from an uninstantiated CTO. CEO remains the final authority. This does not waive technical proof or independent OPS/Security review.
+
+### Review packets prepared
+
+- `docs/reviews/DIGITAL-OPS-01-ATTRIBUTABLE-REVIEW-PACKET-v1.0.md` — prepared with operational evidence scope, questions and attributable response requirements.
+- `docs/reviews/DIGITAL-SECURITY-01-INDEPENDENT-REVIEW-PACKET-v1.0.md` — prepared with threat/control review questions and independent attestation requirements.
+
+**Status of both packets:** PREPARED only. No named reviewer, attributable review, signature, attestation or homologation is claimed.
+
+### Current gate status
+
+| Gate | Status |
+|---|---|
+| CEO interim Engineering/CTO authority | ESTABLISHED — documentary authority read back |
+| OPS review | NOT RECEIVED |
+| Security/Risk independent review | NOT RECEIVED |
+| Orchestrator governance review | NOT RECEIVED |
+| AUD9-01 | OPEN/P0 |
+| AUD9-02 | OPEN/P0 |
+| Production/live destination authorization | NOT GRANTED |
+
+No reviewer identity has been invented. No external reviewer request was sent because no verified reviewer identity/team was recovered from repository evidence. No merge, deployment, paid provisioning, AWS access or external mutation occurred.
