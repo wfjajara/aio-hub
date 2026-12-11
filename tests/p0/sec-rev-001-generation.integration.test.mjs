@@ -54,6 +54,41 @@ test("SEC-REV-001 PostgreSQL generation/revocation linearization", {
       assert.equal(effects.rows[0].n,0);
     });
 
+    await t.test("null expected generation is rejected by the SQL boundary", async () => {
+      const f=await fixture();
+      await assert.rejects(
+        () => pool.query("SELECT aio_revoke_destination_contract($1,NULL,'test-null-generation')",[f.contract]),
+        /REVOCATION_INPUT_INVALID/
+      );
+      const row=await pool.query("SELECT authorization_generation,approval_state FROM destination_contracts WHERE contract_id=$1",[f.contract]);
+      assert.equal(Number(row.rows[0].authorization_generation),1);
+      assert.equal(row.rows[0].approval_state,"APPROVED");
+    });
+
+    await t.test("attempt outside INTENT or bound to another destination is rejected", async () => {
+      const f=await fixture();
+      await pool.query("UPDATE dispatch_attempts SET state='UNKNOWN' WHERE attempt_id=$1",[f.attempt]);
+      await assert.rejects(
+        () => admitDestinationEffect(pool,{attemptId:f.attempt,contractId:f.contract,contractVersion:"1",contractSha256:f.digest,authorizationGeneration:1}),
+        /DISPATCH_PERMIT_BINDING_MISMATCH/
+      );
+      const g=await fixture();
+      await pool.query("UPDATE dispatch_attempts SET destination_id='other-destination' WHERE attempt_id=$1",[g.attempt]);
+      await assert.rejects(
+        () => admitDestinationEffect(pool,{attemptId:g.attempt,contractId:g.contract,contractVersion:"1",contractSha256:g.digest,authorizationGeneration:1}),
+        /DISPATCH_PERMIT_BINDING_MISMATCH/
+      );
+    });
+
+    await t.test("revocation audit events are append-only", async () => {
+      const f=await fixture();
+      await revokeDestinationContract(pool,{contractId:f.contract,expectedGeneration:1,changeReference:"test-audit"});
+      await assert.rejects(
+        () => pool.query("UPDATE destination_contract_revocation_events SET change_reference='tampered' WHERE contract_id=$1",[f.contract]),
+        /REVOCATION_AUDIT_EVENTS_ARE_APPEND_ONLY/
+      );
+    });
+
     await t.test("effect admission linearizes first; later revocation cannot retroactively erase it", async () => {
       const f=await fixture();
       const client=await pool.connect();
