@@ -10,6 +10,6 @@
     "test:all": "npm run test:p0 && npm run test:runtime && npm run test:orchestrator"
   },
   "engines": {
-    "node": "22.x"
+    "node": ">=22"
   }
 }
