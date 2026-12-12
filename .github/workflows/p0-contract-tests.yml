@@ -1,6 +1,7 @@
 name: P0 Contract Tests
 
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - "src/p0/**"
@@ -10,6 +11,7 @@ on:
       - ".github/workflows/p0-contract-tests.yml"
   push:
     branches:
+      - "main"
       - "feat/aio-hub-durable-vertical-slice-001"
     paths:
       - "src/p0/**"
@@ -24,9 +26,12 @@ permissions:
 jobs:
   p0-contract-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:

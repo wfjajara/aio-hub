@@ -1,0 +1,99 @@
+# Backlog operacional — aio-hub
+
+Documento vivo de pendências (padrão P1 do `aio-setup-playbook`). Evidências históricas
+datadas **não** são movidas nem reescritas; este backlog apenas consolida por referência.
+
+Rotina diária do agente único `repo-maintainer` para este repo (canônica no playbook):
+`aio-setup-playbook/aiox/aio-hub-maintenance-routine.md`.
+
+## Resolvido na rodada de estruturação 2026-12-12 (commit(s) desta rodada)
+
+- [x] **ALTA — CI não rodava em `main`** (5 workflows presos a branches feat/fix já mergeadas):
+  `main` adicionado aos gatilhos `push` (e ao `pull_request` do orchestrator); `workflow_dispatch`
+  adicionado a `p0-contract-tests.yml` e `runtime-tests.yml` (os demais já tinham).
+- [x] **ALTA — commit `acd590b` (alias `npm test`) não publicado**: publicado para `origin/main`
+  após `npm test` verde nesta rodada.
+- [x] **P0 — índice de docs incompleto**: `docs/README.md` agora indexa as 10 áreas; README mínimo
+  criado em `agents/ architecture/ governance/ implementation/ inventory/ reviews/ security/`.
+- [x] **P0/P1 — docs operacionais ausentes**: criados `backlog.md` (este), `verification.md`,
+  `env-baseline.md`, `aiox-runtime.md`.
+- [x] **P0 — `.env.example` desalinhado**: reestruturado em "Produto" (real) × "Template AIOX/tooling
+  (não usado pela aplicação)"; `VERCEL_ENV` documentada. Valores não-vazios são placeholders legíveis
+  (`change-this-local-development-password`) — confirmar que nunca foram credenciais reais (CEO).
+- [x] **P1 — ausentes**: `CHANGELOG.md`, `.editorconfig`, `.nvmrc`, `scripts/verify.mjs`
+  (`npm run verify`), seção de quickstart/verificação no `README.md` raiz.
+- [x] **P1 — `tests/README.md` desatualizado** ("No tests have been executed..."): corrigido.
+- [x] **Config legada p/ Windows**: `.aiox-core/core-config.yaml` — `docker_mcp.enabled=false`,
+  `coderabbit_integration.enabled=false` (sem Docker MCP/CodeRabbit-WSL neste ambiente; CEO aprovou).
+- [x] **P2 — higiene**: `.gitignore` deduplicado e ampliado (`.npmrc`, `id_rsa*`, `*.p12/*.pfx`,
+  `.netrc`, `.aws/`, `credentials.json`, `*service-account*.json`, `.envrc`, `*.kdbx`, `*.token`);
+  `persist-credentials: false` + `timeout-minutes` nos workflows tocados; `.github/dependabot.yml` criado.
+- [x] **Branches remotas já mergeadas em `main` removidas** (tips registrados na rodada):
+  `feat/aio-hub-durable-vertical-slice-001`, `feat/p0-blocker-resolution-isolated-001`,
+  `fix/sec-rev-001-immediate-revocation`, `governance/ceo-engineering-authority-001`.
+  Recriáveis a partir dos SHAs registrados no relatório da rodada (Notion/playbook).
+- [x] **`pg` formalizado**: devDependency `pg@8.16.3` pinada no `package.json` raiz (lockfile
+  regenerado, corrige também o drift `engines 22.x`→`>=22`); workflows de integração PG usam
+  `npm ci` em vez de `npm install --no-save` (um deles instalava `pg` *latest* sem versão).
+- [x] **Encoding**: verificado em bytes — docs do projeto são UTF-8 estrito válido, sem
+  double-encoding e sem U+FFFD (sinais anteriores eram artefato de codepage do PowerShell).
+
+## ALTA — pendente (decisão/implementação de produto)
+
+- [ ] **AUD9-01** — reservation/fencing: mecanismo concreto revisado+ratificado+provado ainda aberto
+  (`docs/decisions/README.md`, `docs/audit/README.md`). Não implementar sem ADR ratificado.
+- [ ] **AUD9-02** — manter separado de AUD9-01 (dependências distintas de contrato/ratificação do owner).
+- [ ] **Dependabot (64 alertas no snapshot; 14 PRs #10–#26 abertos)** — todos em manifests
+  vendorizados (`.aiox-core/`, `health-dashboard/`): `tar`, `vite`, `react-router*`, `js-yaml`,
+  `cross-spawn` (critical dev-scope), etc. Parcial nesta rodada: `npm audit fix` (não-breaking,
+  lockfile-only) no `health-dashboard` reduziu seus alertas de 14 → 2 (restantes exigem major
+  `react-router*` validado). PRs cujos fixes já entraram via audit-fix podem ser fechados pelo
+  mantenedor após confirmar per-PR. Majors (ex.: PR#21 `tar 8.0.2`, PR#24 vite/esbuild) exigem
+  validação separada; não mergear em lote. `.aiox-core/package-lock.json` (raiz do snapshot):
+  tratar via upgrade do snapshot/dependabot agrupado pelo novo `dependabot.yml`.
+- [ ] **Branch protection / secret scanning indisponíveis no plano atual** (403 — GitHub Pro/GHAS):
+  `CONTRIBUTING.md` ("merge só com checks verdes") é hoje regra de processo, não mecânica.
+  Compensação: `verify.mjs` local + revisão do mantenedor; decisão de plano é do CEO.
+- [ ] **PR #8 (draft)** `docs/readme-institutional-authority-2026-11-27`: revisar autoridade
+  institucional vs. dispatch operacional antes de mergear; não mergear automaticamente.
+
+## MÉDIA — pendente
+
+- [ ] **ADR-CTO-001 / ADR-CTO-003 não ratificados**; **colisão de ID `ADR-001`** (dois arquivos):
+  renumerar/ratificar exige decisão do owner — não renomear sem ratificação.
+- [ ] **Composition root/entrypoint ausente** (por desenho fail-closed): handlers em `api/` só são
+  instanciados em testes; ligar `api/`+`src/`+`db/` exige DB+auth aprovados (AUD9) — não inventar fiação.
+- [ ] **Actions sem `npm ci` nos demais workflows** (p0/runtime/orchestrator rodam sem instalar nada —
+  hoje OK por zero deps de produção; se entrarem deps, padronizar `npm ci`).
+- [ ] **Cobertura/lint**: sem ferramenta de coverage nem lint (apesar de `CONTRIBUTING.md` citar lint);
+  integração PG18 pula silenciosamente sem `P0_DATABASE_URL` — verde ≠ exercitado. Registrar baseline.
+- [ ] **LICENSE**: repo privado (`"private": true`); decisão legal do CEO (proprietário explícito ×
+  licença aberta) — **não** presumir MIT.
+- [ ] **`frameworkProtection: false`** em `.aiox-core/core-config.yaml:371`: confirmar intenção
+  (projeto × modo contribuidor) antes de ligar deny-rules.
+- [ ] **Runtime Node**: `>=22` (package.json) × Vercel Node 26.x × workflows Node 22 — divergência
+  registrada em `VERCEL-PRIVATE-STAGING-001.md`; `.nvmrc=22` criado nesta rodada como baseline local.
+- [ ] **`schemas/` vazio** (só README); contratos vivem em `src/p0/*contract*.mjs` + prosa em `docs/`.
+- [ ] **Reviews v1.0/v1.1** (`docs/reviews/`): marcar v1.0 como `SUPERSEDED` por v1.1 somente com
+  confirmação do owner.
+- [ ] **Falhas de CI em 2026-12-11** (p0/postgres18/sec-rev-001 no tip de
+  `fix/sec-rev-001-immediate-revocation`, depois mergeada): investigar antes de confiar no sinal.
+- [ ] **`.aiox-core` vendorizado (71% dos arquivos)**: decisão submódulo/dependência/upgrade é ADR
+  separado (ver `aiox-runtime.md`); não des-trackear nesta rodada.
+
+## BAIXA — pendente
+
+- [ ] Naming misto de docs (UPPER-CASE predominante × minúsculos) e idioma misto EN/PT: padronizar
+  apenas arquivos **novos**; não renomear históricos.
+- [ ] Actions/imagens sem pin por SHA/digest: pinar quando houver janela de manutenção de CI.
+- [ ] Consolidar os 5 workflows num `ci.yml` único: opcional; triggers em `main` já restauram o sinal.
+
+## Branches remotas não mergeadas (inventário 2026-12-12 — nenhuma removida)
+
+- Dependabot (14): ligadas aos PRs #10–#13, #16–#26 — destino após triagem ALTA acima.
+- Evidência/preservação: `preserve/pr-7-audit-38704b4`, `aio-validation/orchestrator-exact-80049c1`,
+  `audit/p0-technical-execution-checkpoint-001` — são evidência; não apagar sem confirmação de consumo.
+- Docs/feat/fix/sma: `docs/aud9-03-08-resolution-specification-001`,
+  `docs/readme-institutional-authority-2026-11-27` (PR#8 draft), `docs/sec-rev-001-external-review-package`,
+  `feat/dropbox-sync-engine-readonly-v0.1`, `feat/unified-portal-modular-workspace-v1`,
+  `fix/sec-rev-001-fail-closed-admission-v2`, `sma/continuous-sync-design-v1.0`, `sma/global-sync-v1.0`.

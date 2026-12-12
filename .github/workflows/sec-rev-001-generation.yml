@@ -14,6 +14,7 @@ permissions:
 jobs:
   postgres18:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:18
@@ -32,10 +33,12 @@ jobs:
       P0_DATABASE_URL: postgres://aio_test:aio_test@localhost:5432/aio_test
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install test dependency
-        run: npm install --no-save pg
+      - name: Install dependencies (incl. pg test harness devDependency)
+        run: npm ci
       - name: Run P0 integration suite
         run: npm run test:p0

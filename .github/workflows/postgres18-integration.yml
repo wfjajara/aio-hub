@@ -14,6 +14,7 @@ on:
       - "docs/operations/LOCAL-POSTGRESQL18-DEVELOPMENT.md"
   push:
     branches:
+      - main
       - feat/aio-hub-durable-vertical-slice-001
     paths:
       - ".github/workflows/postgres18-integration.yml"
@@ -31,6 +32,7 @@ permissions:
 jobs:
   postgres18-integration:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:18
@@ -50,11 +52,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install PostgreSQL client library for test harness
-        run: npm install --no-save pg@8.16.3
+      - name: Install dependencies (incl. pg test harness devDependency)
+        run: npm ci
       - name: Verify PostgreSQL 18 integration and concurrency
         run: npm run test:p0

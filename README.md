@@ -20,12 +20,41 @@ AIO Hub is the command center within the AIO Digital Office. It is a dedicated, 
 
 ## Repository map
 
-- `docs/` — architecture, governance, contracts, and decision records.
+- `api/` + `public/` — serverless handlers and the static page (platform edge; fail-closed until DB/auth are approved — see backlog).
+- `src/` — domain code (`p0/` contracts/adapters, `orchestrator/`).
+- `db/migrations/` — versioned SQL migrations.
+- `config/` — example configuration (e.g. orchestrator).
+- `scripts/` — local verification helpers (`verify.mjs` is the canonical local gate).
+- `.github/workflows/` — CI per suite (P0, runtime, orchestrator, PostgreSQL 18 integration).
+- `docs/` — architecture, governance, contracts, and decision records. Full index: [`docs/README.md`](docs/README.md).
 - `docs/decisions/` — Architecture Decision Records (ADRs), including explicit status and approval state.
-- `docs/operations/` — operational protocols, verification, and runbooks.
+- `docs/operations/` — operational protocols, runbooks, verification, and the living backlog.
 - `docs/audit/` — audit findings and evidence references.
 - `schemas/` — versioned data contracts and schemas; only ratified schemas may be treated as normative.
-- `tests/` — fixtures and tests; test results must identify the environment and evidence.
+- `tests/` — fixtures and tests (`p0/`, `runtime/`, `orchestrator/`); test results must identify the environment and evidence.
+- `.aiox-core/` — vendored AIOX framework snapshot (generated; see `docs/operations/aiox-runtime.md`). Not product code.
+
+## Quickstart (local development)
+
+Requirements: Node.js ≥ 22 (`.nvmrc` = 22) and, for the local database, Docker.
+
+```powershell
+Copy-Item .env.example .env        # then set a local-only POSTGRES_PASSWORD in .env
+docker compose up -d               # PostgreSQL 18 on 127.0.0.1:${POSTGRES_PORT:-5432}
+npm test                           # p0 + runtime + orchestrator suites
+```
+
+Environment variables are defined once in [`docs/operations/env-baseline.md`](docs/operations/env-baseline.md)
+(mirrored by `.env.example`). There is no production entrypoint/start script by design:
+handlers in `api/` fail closed until the database/authenticator approvals exist (AUD9 — see backlog).
+
+## Verification
+
+Canonical local gate (structure sanity + full test suites): `npm run verify`.
+What it does **not** cover (real PostgreSQL integration without `P0_DATABASE_URL`, coverage/lint
+gaps, CI billing limits) is stated explicitly in [`docs/operations/verification.md`](docs/operations/verification.md).
+Contribution rules: [`CONTRIBUTING.md`](CONTRIBUTING.md) · Vulnerability reporting: [`SECURITY.md`](SECURITY.md) ·
+Pending items: [`docs/operations/backlog.md`](docs/operations/backlog.md).
 
 ## Working rules
 

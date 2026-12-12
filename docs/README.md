@@ -4,9 +4,23 @@ This directory is the documentation home for AIO Hub. Documents must state their
 
 ## Areas
 
+- `architecture/` — architecture designs and boundaries ([índice](architecture/README.md)).
+- `governance/` — governance model, authority matrix, repository boundaries ([índice](governance/README.md)).
 - `decisions/` — ADRs and decision status.
 - `operations/` — operational protocols, runbooks, and verification procedures.
+- `implementation/` — implementation plans/phases and dated evidence ([índice](implementation/README.md)).
 - `audit/` — findings, gaps, evidence references, and remediation tracking.
+- `reviews/` — independent review packets, versioned ([índice](reviews/README.md)).
+- `security/` — security designs and inventories ([índice](security/README.md)); reporting policy is the repo-root `SECURITY.md`.
+- `agents/` — agent specifications and validation records ([índice](agents/README.md)).
+- `inventory/` — point-in-time technical inventories ([índice](inventory/README.md)).
+
+Living operational documents (start here for day-to-day work):
+
+- [backlog.md](operations/backlog.md) — classified pending items; historical evidence stays in place and is referenced, not moved.
+- [verification.md](operations/verification.md) — canonical local verification (`npm run verify`) and what it does not cover.
+- [env-baseline.md](operations/env-baseline.md) — product environment variables (single source with `.env.example`).
+- [aiox-runtime.md](operations/aiox-runtime.md) — vendored AIOX snapshot policy (what may/may not be hand-edited).
 
 ## Status vocabulary
 

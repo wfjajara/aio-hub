@@ -4,6 +4,18 @@
 !.env.example
 *.pem
 *.key
+# Credential files that must never be committed accidentally
+.npmrc
+id_rsa*
+*.p12
+*.pfx
+.netrc
+.aws/
+credentials.json
+*service-account*.json
+.envrc
+*.kdbx
+*.token
 
 # Dependencies and build output
 node_modules/
@@ -22,13 +34,6 @@ Thumbs.db
 *.log
 .tmp/
 .temp/
-
-# Environment & Secrets (AIOX)
-.env.local
-.env.*.local
-
-# Dependencies (AIOX)
-node_modules
 
 # Build & Logs (AIOX)
 logs/
