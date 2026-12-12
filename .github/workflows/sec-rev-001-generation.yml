@@ -32,7 +32,7 @@ jobs:
     env:
       P0_DATABASE_URL: postgres://aio_test:aio_test@localhost:5432/aio_test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
