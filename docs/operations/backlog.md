@@ -97,3 +97,9 @@ Rotina diária do agente único `repo-maintainer` para este repo (canônica no p
   `docs/readme-institutional-authority-2026-11-27` (PR#8 draft), `docs/sec-rev-001-external-review-package`,
   `feat/dropbox-sync-engine-readonly-v0.1`, `feat/unified-portal-modular-workspace-v1`,
   `fix/sec-rev-001-fail-closed-admission-v2`, `sma/continuous-sync-design-v1.0`, `sma/global-sync-v1.0`.
+
+## Daily inspection 2026-12-12 (repo-maintainer)
+- Inspected: branch main sync 0/0, working tree clean, no stash/conflicts, .env untracked, last commit 6312cb1.
+- Classification: no new CRITICA. ALTA pending (unchanged): AUD9-01/AUD9-02 (aguardam ADR/ratificacao), Dependabot em manifests vendorizados (majors exigem validacao separada), branch protection/secret scanning indisponiveis no plano atual, PR #8 draft nao mergear automaticamente.
+- MEDIA/BAIXA: LICENSE ausente (decisao CEO); workflows existentes (orchestrator/p0/runtime/postgres/sec-rev) sem ci.yml dedicado - funcional, nao forcar renomeacao.
+- Validation: npm run verify (ver relatorio diario no playbook).
