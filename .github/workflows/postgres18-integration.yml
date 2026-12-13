@@ -51,7 +51,7 @@ jobs:
       P0_DATABASE_URL: postgres://postgres:postgres@localhost:5432/aiohub_test
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Setup Node.js
