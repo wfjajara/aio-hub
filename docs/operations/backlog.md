@@ -6,6 +6,13 @@ datadas **não** são movidas nem reescritas; este backlog apenas consolida por 
 Rotina diária do agente único `repo-maintainer` para este repo (canônica no playbook):
 `aio-setup-playbook/aiox/aio-hub-maintenance-routine.md`.
 
+## Estado atual
+
+- Data: 2026-12-13 — continuação de manutenção autorizada pelo CEO nesta sessão (equipe AIOX: arquitetura, segurança, QA).
+- Gate local: `npm run verify` PASS na baseline pré-edição (164 pass / 2 skipped de integração PG18 sem `P0_DATABASE_URL` / 0 fail); reexecutado após as edições — evidência em `docs/reports/2026-12-13-manutencao-continuacao.md`.
+- CI: os 5 workflows disparam em `main`; sinal só é válido com run id registrado no relatório da rodada.
+- Bloqueios externos (CEO/owner): AUD9-01/AUD9-02 (mecanismo + ADR ratificado), ADR-CTO-001/003, `LICENSE`, `frameworkProtection`, majors vendorizados (tratar no repo-fonte `aio-framework`) e branch protection mecânica (plano GitHub).
+
 ## Resolvido na rodada de estruturação 2026-12-12 (commit(s) desta rodada)
 
 - [x] **ALTA — CI não rodava em `main`** (5 workflows presos a branches feat/fix já mergeadas):
@@ -51,16 +58,16 @@ Rotina diária do agente único `repo-maintainer` para este repo (canônica no p
   mantenedor após confirmar per-PR. Majors (ex.: PR#21 `tar 8.0.2`, PR#24 vite/esbuild) exigem
   validação separada; não mergear em lote. `.aiox-core/package-lock.json` (raiz do snapshot):
   tratar via upgrade do snapshot/dependabot agrupado pelo novo `dependabot.yml`.
+  **Atualização 2026-12-13:** a triagem estate fechou os PRs vendorizados #26/#29–#37 como superseded/fora de escopo; restava apenas o #40 (`tar` em `/.aiox-core`), fechado nesta rodada como fora de escopo (snapshot congelado 5.4.1) — alertas restantes em `.aiox-core` tratam-se no repo-fonte `aio-framework`, não por PR de cópia vendorizada.
 - [ ] **Branch protection / secret scanning indisponíveis no plano atual** (403 — GitHub Pro/GHAS):
   `CONTRIBUTING.md` ("merge só com checks verdes") é hoje regra de processo, não mecânica.
   Compensação: `verify.mjs` local + revisão do mantenedor; decisão de plano é do CEO.
-- [ ] **PR #8 (draft)** `docs/readme-institutional-authority-2026-11-27`: revisar autoridade
-  institucional vs. dispatch operacional antes de mergear; não mergear automaticamente.
+  **Atualização 2026-12-13:** secret scanning + push protection + Dependabot alerts/security updates foram HABILITADOS no GitHub (ver registro datado abaixo); segue pendente apenas a branch protection mecânica (depende do plano).
+- [x] **PR #8 (draft)** `docs/readme-institutional-authority-2026-11-27`: **fechado como superseded na onda estate de 2026-12-13** (ver registro datado) — nenhum merge forçado; a branch de evidência permanece inventariada abaixo.
 
 ## MÉDIA — pendente
 
-- [ ] **ADR-CTO-001 / ADR-CTO-003 não ratificados**; **colisão de ID `ADR-001`** (dois arquivos):
-  renumerar/ratificar exige decisão do owner — não renomear sem ratificação.
+- [ ] **ADR-CTO-001 / ADR-CTO-003 não ratificados** (decisão do owner). **Colisão de ID `ADR-001`: resolvida em 2026-12-13** — commit `c803ea1` renumerou a duplicata para `ADR-002` (numeração sequencial única + índice em `docs/decisions/README.md`); a ratificação dos ADRs segue pendente e não deve ser presumida.
 - [ ] **Composition root/entrypoint ausente** (por desenho fail-closed): handlers em `api/` só são
   instanciados em testes; ligar `api/`+`src/`+`db/` exige DB+auth aprovados (AUD9) — não inventar fiação.
 - [ ] **Actions sem `npm ci` nos demais workflows** (p0/runtime/orchestrator rodam sem instalar nada —
@@ -109,3 +116,15 @@ Rotina diária do agente único `repo-maintainer` para este repo (canônica no p
 - [x] **Secret scanning + push protection + Dependabot security updates habilitados** no GitHub (security_and_analysis = enabled nos tres) e Dependabot alerts ativados - ver padrao em aio-setup-playbook/aiox/repo-structure-standard.md (secao seguranca de repositorio).
 - [x] **PRs draft obsoletos de 2026-11-27 fechados como superseded** quando aplicavel (conteudo ja incorporado em main); nenhum merge forcado.
 - [x] **Correcoes seguras desta onda** aplicadas e verificadas localmente (verify ALL OK onde existe).
+
+## Registro datado
+
+### 2026-12-13 — continuação de manutenção (equipe AIOX, autorização CEO)
+
+- [x] **Inspeção com evidência**: `main` sincronizada `0/0`, working tree limpo, 1.643 arquivos versionados; baseline local `npm run verify` PASS (164 pass / 2 skipped PG18) antes de qualquer edição. Único PR aberto: #40 (Dependabot, `tar` vendorizado); nenhuma issue aberta.
+- [x] **Três lentes AIOX (somente leitura)**: arquitetura/segurança/QA — relatórios em `docs/reviews/ARCH-REVIEW-2026-12-13.md`, `docs/reviews/SEC-REVIEW-2026-12-13.md`, `docs/reviews/QA-REVIEW-2026-12-13.md`. Nota de honestidade: as execuções via subagentes falharam (erro de plataforma); as revisões foram refeitas pelo agente principal nas três lentes — não foram passadas como "equipe independente" sem evidência.
+- [x] **`docs/README.md` ao template estate** (7 seções na ordem do padrão) e **links quebrados de `governance/` corrigidos** — registros internos movidos ao vault privado (PRs #38/#39); árvore pública mantém apenas o aviso em `governance/README.md`.
+- [x] **`scripts/verify.mjs` endurecido** (conformidade P2 do padrão): links obrigatórios em `docs/README.md`, ADR com ID duplicado, `.env` rastreado pelo git e mojibake/U+FFFD em docs vivas. `LICENSE` registrada como exceção declarada (decisão CEO pendente — não presumir).
+- [x] **PR #40 do Dependabot fechado como fora de escopo** (`tar` em `.aiox-core` vendorizado/congelado 5.4.1; correção no repo-fonte `aio-framework`) — nenhum merge de major em lote.
+- [x] **Relatório datado** em `docs/reports/2026-12-13-manutencao-continuacao.md`; sincronização no `aio-setup-playbook` (relatório diário + validação), Notion (versão público-segura) e Dropbox (`registros-manutencao-2026-12-13/`).
+- [ ] **Pendente (externo/CEO/owner)**: AUD9-01/AUD9-02; ratificação ADR-CTO-001/003; `LICENSE`; `frameworkProtection: false` (confirmar intenção); majors vendorizados no repo-fonte; branch protection mecânica (plano GitHub); branches remotas de evidência/Dependabot (nenhuma removida nesta rodada).

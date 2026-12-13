@@ -2,18 +2,11 @@
 
 This directory is the documentation home for AIO Hub. Documents must state their status, owner role, version, source of authority, and evidence of verification where applicable.
 
-## Areas
+## Estado honesto
 
-- `architecture/` — architecture designs and boundaries ([índice](architecture/README.md)).
-- `governance/` — governance model, authority matrix, repository boundaries ([índice](governance/README.md)).
-- `decisions/` — ADRs and decision status.
-- `operations/` — operational protocols, runbooks, and verification procedures.
-- `implementation/` — implementation plans/phases and dated evidence ([índice](implementation/README.md)).
-- `audit/` — findings, gaps, evidence references, and remediation tracking.
-- `reviews/` — independent review packets, versioned ([índice](reviews/README.md)).
-- `security/` — security designs and inventories ([índice](security/README.md)); reporting policy is the repo-root `SECURITY.md`.
-- `agents/` — agent specifications and validation records ([índice](agents/README.md)).
-- `inventory/` — point-in-time technical inventories ([índice](inventory/README.md)).
+Fail-closed service code, contracts and test suites exist and pass locally (`npm run verify`). There is no production entrypoint, no ratified AUD9-01/AUD9-02 mechanism, and no decided `LICENSE` yet — see [backlog.md](operations/backlog.md).
+
+## Operação / status
 
 Living operational documents (start here for day-to-day work):
 
@@ -22,6 +15,34 @@ Living operational documents (start here for day-to-day work):
 - [env-baseline.md](operations/env-baseline.md) — product environment variables (single source with `.env.example`).
 - [aiox-runtime.md](operations/aiox-runtime.md) — vendored AIOX snapshot policy (what may/may not be hand-edited).
 
+Daily routine (single `repo-maintainer` agent): `aio-setup-playbook/aiox/aio-hub-maintenance-routine.md`.
+
+## Arquitetura
+
+- `architecture/` — architecture designs and boundaries ([índice](architecture/README.md)).
+- `decisions/` — ADRs and decision status ([índice](decisions/README.md)); evidence packs and worksheets there are inputs, not ADRs.
+- `implementation/` — implementation plans/phases and dated evidence ([índice](implementation/README.md)).
+
+Other areas: `agents/` ([índice](agents/README.md)), `inventory/` ([índice](inventory/README.md)), `audit/` (findings, gaps, evidence references, remediation tracking), `reviews/` ([índice](reviews/README.md)).
+
+## Segurança
+
+Vulnerability reporting policy is the repo-root [`SECURITY.md`](../SECURITY.md). Security designs and inventories live in `security/` ([índice](security/README.md)).
+
+## Reports
+
+Declared exception: dated historical evidence lives in `audit/` and `reviews/` (do not move or rewrite). New dated reports go to `reports/` as `YYYY-MM-DD-<slug>.md`, immutable after publication — see [`reports/README.md`](reports/README.md).
+
+## Fora de docs/
+
+Root `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`; `repository-blueprints/` (prepared, not provisioned): [Global AIO Digital Office Repository Blueprint](../repository-blueprints/aio-digital-office/README.md) and [Module Repository Template](../repository-blueprints/module-repository-template/README.md); vendored `.aiox-core/` snapshot (see `aiox-runtime.md`).
+
+Governance note (2026-12-13): detailed internal governance records (GI-GOV-001, governance pack, ownership matrices, Supabase direction addendum) were moved to the private AIO vault (PRs #38/#39); this public tree keeps only the notice in [`governance/README.md`](governance/README.md).
+
+## Convenção
+
+`operations/` = fonte viva (editável, caminho fixo sem data); `reports/` = evidência datada (imutável — não reescrever, apenas acrescentar).
+
 ## Status vocabulary
 
 Use explicit labels: `PROPOSED`, `DRAFT`, `UNDER_REVIEW`, `APPROVED`, `IMPLEMENTED`, `TESTED`, `VERIFIED`, `BLOCKED`, `SUPERSEDED`. Do not collapse these states. Approval of a document does not imply implementation authorization.
@@ -29,16 +50,3 @@ Use explicit labels: `PROPOSED`, `DRAFT`, `UNDER_REVIEW`, `APPROVED`, `IMPLEMENT
 ## Source-of-truth rule
 
 The repository preserves versioned project artifacts. Existing approved governance records remain authoritative until their owners explicitly ratify a replacement. Do not silently rewrite or infer approval from a draft.
-
-## Governance references
-
-- [GI-GOV-001 — Modelo de Governança, Responsabilidades e Alçadas v1.0](governance/GI-GOV-001-MODELO-GOVERNANCA-RESPONSABILIDADES-ALCADAS-v1.0.md) — documentalmente APROVADO; implementação NÃO IMPLEMENTADA / NÃO HOMOLOGADA.
-- [GI-GOV-PACK-001 — Pacote Integrado de Governança e Controle v1.0](governance/GESTAO-INTELIGENTE-GOVERNANCE-PACK-v1.0.md) — aprovado para formalização; estado técnico NÃO IMPLEMENTADO / NÃO HOMOLOGADO.
-- [AIO-DO-GOV-INTEGRATION-001 — Integração da Matriz de Autoridade](governance/AIO-DO-GOV-INTEGRATION-001-INTEGRACAO-MATRIZ-AUTORIDADE-v1.0.md) — integração documental; estado técnico NÃO IMPLEMENTADO / NÃO HOMOLOGADO.
-
-- [GitHub Repository Inventory & Ownership Matrix v1.0](governance/GITHUB-REPOSITORY-INVENTORY-AND-OWNERSHIP-MATRIX-v1.0.md) — accessible inventory and boundaries; deeper audits of AIO Money and AIO Prop remain partial.
-- [Repository Ownership Boundaries v1.0](governance/REPOSITORY-OWNERSHIP-BOUNDARIES-v1.0.md) — boundaries between global governance, Hub and modules.
-- [Global AIO Digital Office Repository Blueprint](../repository-blueprints/aio-digital-office/README.md) — prepared, not provisioned.
-- [Module Repository Template](../repository-blueprints/module-repository-template/README.md) — prepared, not provisioned.
-
-- [Supabase Infrastructure Direction Addendum v1.0](governance/SUPABASE-INFRASTRUCTURE-DIRECTION-ADDENDUM-v1.0.md) — CEO direction: Supabase authorized platform choice; Neon excluded from current scope; project mapping and technical implementation remain pending.
