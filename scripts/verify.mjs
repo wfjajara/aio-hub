@@ -44,6 +44,49 @@ for (const key of ["POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB", "P0_DATA
 const gitignore = existsSync(".gitignore") ? readFileSync(".gitignore", "utf8") : "";
 if (!gitignore.split(/\r?\n/).includes(".env")) failures.push(".gitignore missing exact `.env` rule");
 
+// 2b) Conformidade estate (aio-setup-playbook/aiox/repo-structure-standard.md, P2):
+//     links obrigatórios do índice, ADR sem ID duplicado, .env nunca rastreado,
+//     mojibake/U+FFFD em docs vivas. Exceção declarada: LICENSE ausente — repo
+//     privado, decisão legal do CEO pendente (backlog MÉDIA); não presumir.
+const docsIndex = existsSync("docs/README.md") ? readFileSync("docs/README.md", "utf8") : "";
+for (const needle of ["operations/backlog.md", "operations/verification.md", "SECURITY.md"]) {
+  if (!docsIndex.includes(needle)) failures.push(`docs/README.md missing required link: ${needle}`);
+}
+try {
+  const adrIds = readdirSync("docs/decisions")
+    .map((name) => name.match(/^ADR-(\d{3})/)?.[1])
+    .filter(Boolean);
+  for (const id of new Set(adrIds.filter((v, i) => adrIds.indexOf(v) !== i))) {
+    failures.push(`duplicate ADR id in docs/decisions: ADR-${id}`);
+  }
+} catch (err) {
+  failures.push(`ADR scan failed: ${err.message}`);
+}
+try {
+  const tracked = spawnSync("git", ["ls-files"], { encoding: "utf8" });
+  if (tracked.status === 0 && tracked.stdout.split(/\r?\n/).includes(".env")) {
+    failures.push(".env is tracked by git");
+  }
+} catch {
+  // git indisponível: a checagem de .gitignore acima continua valendo.
+}
+const livingDocs = [
+  "README.md",
+  "CONTRIBUTING.md",
+  "SECURITY.md",
+  "CHANGELOG.md",
+  "docs/README.md",
+  "docs/operations/backlog.md",
+  "docs/operations/verification.md",
+  "docs/operations/env-baseline.md",
+  "docs/operations/aiox-runtime.md",
+];
+for (const rel of livingDocs) {
+  if (existsSync(rel) && readFileSync(rel, "utf8").includes("\uFFFD")) {
+    failures.push(`mojibake/U+FFFD in living doc: ${rel}`);
+  }
+}
+
 // 3) Suítes (equivalente a test:p0 + test:runtime + test:orchestrator).
 //    Integração PG real pula sem P0_DATABASE_URL — ver verification.md.
 if (failures.length === 0) {
