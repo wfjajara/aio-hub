@@ -103,3 +103,9 @@ Rotina diária do agente único `repo-maintainer` para este repo (canônica no p
 - Classification: no new CRITICA. ALTA pending (unchanged): AUD9-01/AUD9-02 (aguardam ADR/ratificacao), Dependabot em manifests vendorizados (majors exigem validacao separada), branch protection/secret scanning indisponiveis no plano atual, PR #8 draft nao mergear automaticamente.
 - MEDIA/BAIXA: LICENSE ausente (decisao CEO); workflows existentes (orchestrator/p0/runtime/postgres/sec-rev) sem ci.yml dedicado - funcional, nao forcar renomeacao.
 - Validation: npm run verify (ver relatorio diario no playbook).
+
+## Registro 2026-12-13 (onda estate - manutencao)
+
+- [x] **Secret scanning + push protection + Dependabot security updates habilitados** no GitHub (security_and_analysis = enabled nos tres) e Dependabot alerts ativados - ver padrao em aio-setup-playbook/aiox/repo-structure-standard.md (secao seguranca de repositorio).
+- [x] **PRs draft obsoletos de 2026-11-27 fechados como superseded** quando aplicavel (conteudo ja incorporado em main); nenhum merge forcado.
+- [x] **Correcoes seguras desta onda** aplicadas e verificadas localmente (verify ALL OK onde existe).
