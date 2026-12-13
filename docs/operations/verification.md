@@ -38,3 +38,10 @@ npm run test:orchestrator
 Commit testado, comando, ambiente (SO/Node), data/hora, resultado (pass/fail/skip) e limitações.
 Resultados de runs antigos em branches históricas aplicam-se somente àqueles commits/ambientes
 (ver `README.md` raiz — "Project status").
+
+## Baseline 2026-12-13 (organizacao repo-a-repo)
+
+- Dependabot ativo: npm + github-actions semanais (limite de 3 PRs cada); diretorios vendor `.aiox-core/` fora de escopo (snapshot congelado 5.4.1; ver o cabecalho do `.github/dependabot.yml`).
+- `pg`: o backlog de 2026-12-12 registrou `pg@8.16.3` "pinada"; hoje o `package.json` declara `pg ^8.23.1` (range), apos o bump `1224571` (chore deps-dev, via dependabot). O registro antigo fica como historico datado — nao tratar `pg` como pin exato.
+- Verify endurecido: `.gitattributes` criado e incluido no required junto de `.gitignore`, `.github/CODEOWNERS`, `.github/dependabot.yml`, os 5 workflows e `db/migrations`; o discovery das suites roda com try/catch (falha de leitura vira item de VERIFY FAIL, nao crash sem diagnostico).
+- Runtime recount: `.aiox-core/` = 1.191 de 1.654 arquivos versionados (`git ls-files`, 2026-12-13) — corrige o 1.668 registrado em `aiox-runtime.md`.

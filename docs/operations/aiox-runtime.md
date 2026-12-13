@@ -3,7 +3,7 @@
 - **Versão/modo**: AIOX `5.4.1`, modo `project-development`, instalado em 2026-12-11
   (commit `27d20be` — "install AIOX runtime 5.4.1 (project-development)").
 - **Natureza**: `.aiox-core/` neste repo é um **snapshot vendorizado** do framework
-  (1.191 de 1.668 arquivos versionados), não submódulo nem dependência npm do produto
+  (1.191 de 1.654 arquivos versionados; recount 2026-12-13 via `git ls-files`), não submódulo nem dependência npm do produto
   (o produto não importa nada de `.aiox-core`). Upgrade = reinstalar/regenerar o snapshot
   a partir da fonte do framework — nunca editar o snapshot como se fosse código do projeto.
 - **Editável (L3)**: `.aiox-core/core-config.yaml`, `agents/*/MEMORY.md` e exceções listadas

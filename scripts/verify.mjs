@@ -20,6 +20,16 @@ const required = [
   "docs/operations/verification.md",
   "docs/operations/env-baseline.md",
   "docs/operations/aiox-runtime.md",
+  ".gitignore",
+  ".gitattributes",
+  ".github/CODEOWNERS",
+  ".github/dependabot.yml",
+  ".github/workflows/orchestrator-acceptance.yml",
+  ".github/workflows/p0-contract-tests.yml",
+  ".github/workflows/postgres18-integration.yml",
+  ".github/workflows/runtime-tests.yml",
+  ".github/workflows/sec-rev-001-generation.yml",
+  "db/migrations",
   "scripts/verify.mjs",
 ];
 for (const rel of required) {
@@ -37,15 +47,19 @@ if (!gitignore.split(/\r?\n/).includes(".env")) failures.push(".gitignore missin
 // 3) Suítes (equivalente a test:p0 + test:runtime + test:orchestrator).
 //    Integração PG real pula sem P0_DATABASE_URL — ver verification.md.
 if (failures.length === 0) {
-  const suites = ["tests/p0", "tests/runtime", "tests/orchestrator"];
-  const files = suites.flatMap((dir) =>
-    readdirSync(dir)
-      .filter((name) => name.endsWith(".test.mjs"))
-      .sort()
-      .map((name) => join(dir, name)),
-  );
-  const run = spawnSync(process.execPath, ["--test", ...files], { stdio: "inherit" });
-  if (run.status !== 0) failures.push(`test suites failed (exit ${run.status})`);
+  try {
+    const suites = ["tests/p0", "tests/runtime", "tests/orchestrator"];
+    const files = suites.flatMap((dir) =>
+      readdirSync(dir)
+        .filter((name) => name.endsWith(".test.mjs"))
+        .sort()
+        .map((name) => join(dir, name)),
+    );
+    const run = spawnSync(process.execPath, ["--test", ...files], { stdio: "inherit" });
+    if (run.status !== 0) failures.push(`test suites failed (exit ${run.status})`);
+  } catch (err) {
+    failures.push(`test suite discovery failed: ${err.message}`);
+  }
 }
 
 if (failures.length > 0) {
