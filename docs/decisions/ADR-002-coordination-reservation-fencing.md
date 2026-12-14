@@ -1,4 +1,4 @@
-# ADR-001 — Coordination Authority, Reservations, Fencing and Dispatch
+# ADR-002 — Coordination Authority, Reservations, Fencing and Dispatch
 
 - **Project:** AIO Hub / AIO Digital Office
 - **Status:** DRAFT — CTO REVIEW REQUIRED — NOT RATIFIED
@@ -151,7 +151,7 @@ After ratification, a separate implementation and test authorization is still re
 
 ## 12. Current status
 
-- ADR-001: DRAFT / CTO REVIEW REQUIRED / NOT RATIFIED.
+- ADR-002: DRAFT / CTO REVIEW REQUIRED / NOT RATIFIED. (Renumbered from a duplicate `ADR-001` on 2026-12-13; title/status lines corrected in the maintenance-complete cycle — ratification state unchanged.)
 - Stack and engine: NOT SELECTED.
 - Backend, database, queue, workers, dispatcher: NOT IMPLEMENTED / NOT VERIFIED.
 - Schema freeze: BLOCKED.

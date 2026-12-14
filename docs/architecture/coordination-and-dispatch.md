@@ -3,7 +3,7 @@
 - **Status:** PRELIMINARY LOGICAL ARCHITECTURE — DRAFT — NOT RATIFIED
 - **Version:** 0.1
 - **Date:** 2026-10-30
-- **Related ADR:** [ADR-001 — Coordination Authority, Reservations, Fencing and Dispatch](../decisions/ADR-001-coordination-reservation-fencing.md)
+- **Related ADR:** [ADR-002 - Coordination Authority, Reservations, Fencing and Dispatch](../decisions/ADR-002-coordination-reservation-fencing.md)
 
 ## 1. Purpose
 

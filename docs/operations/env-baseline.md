@@ -11,8 +11,8 @@ Fonte única de ambiente do **produto** (`.env.example` espelha esta tabela). Pe
 | `POSTGRES_PASSWORD` | `compose.yaml` (`${:?}` — falha sem valor) | **sim** (local; nunca reutilizar fora da máquina) |
 | `POSTGRES_DB` | `compose.yaml` (default `aiohub_dev`) | não |
 | `POSTGRES_PORT` | `compose.yaml` (default `5432`, bind `127.0.0.1`) | não |
-| `P0_DATABASE_URL` | `tests/p0/postgres18.integration.test.mjs`, `tests/p0/sec-rev-001-generation.integration.test.mjs` | só p/ integração PG real (sem ela, testes pulam) |
-| `VERCEL_ENV` | `api/health.mjs` (`\|\| "local"`) | não (plataforma provê em deploy) |
+| `P0_DATABASE_URL` | `tests/p0/postgres18.integration.test.mjs`, `tests/p0/sec-rev-001-generation.integration.test.mjs` | só p/ integração PG real; vem **comentada** no `.env.example` (sem ela, testes pulam em vez de falhar com auth contra um DB que não foi iniciado com o placeholder) |
+| `VERCEL_ENV` | plataforma (Vercel) — **não** exposto no payload público de `api/health.mjs` (removido 2026-12-13: fingerprinting desnecessário) | não |
 
 ## Template AIOX/tooling (NÃO usado pela aplicação)
 

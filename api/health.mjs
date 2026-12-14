@@ -5,7 +5,6 @@ export function healthPayload() {
     status: "ok",
     service: "aio-hub",
     version: VERSION,
-    environment: process.env.VERCEL_ENV || "local",
     timestamp: new Date().toISOString()
   };
 }
