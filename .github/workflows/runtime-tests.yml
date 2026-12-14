@@ -3,22 +3,9 @@ name: Runtime Tests
 on:
   workflow_dispatch:
   pull_request:
-    paths:
-      - "api/**"
-      - "public/**"
-      - "tests/runtime/**"
-      - "package.json"
-      - ".github/workflows/runtime-tests.yml"
   push:
     branches:
       - "main"
-    paths:
-      - "api/**"
-      - "public/**"
-      - "tests/runtime/**"
-      - "package.json"
-      - ".github/workflows/runtime-tests.yml"
-
 permissions:
   contents: read
 

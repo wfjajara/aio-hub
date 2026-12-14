@@ -11,7 +11,7 @@ Rotina diária do agente único `repo-maintainer` para este repo (canônica no p
 - Data: 2026-12-13 — manutenção completa autorizada nesta sessão (prompt `aiox-prompt-manutencao-completa`, equipe AIOX: arquitetura, segurança/dados, QA/DevOps em paralelo via subagentes read-only).
 - Gate local: `npm run verify` PASS na baseline pré-edição (164 pass / 2 skipped de integração PG18 sem `P0_DATABASE_URL` / 0 fail); reexecutado após as edições — evidência em `docs/reports/2026-12-13-manutencao-completa.md`.
 - CI: 6 workflows no total (5 de suíte + `verify.yml`); SEC-REV-001 retargetizado para `main`+PR neste ciclo (antes só disparava no branch deletado — a afirmação anterior "os 5 disparam em main" estava errada para ele). Sinal só é válido com run id registrado no relatório da rodada.
-- Bloqueios externos (CEO/owner): AUD9-01/AUD9-02 (mecanismo + ADR ratificado), ADR-CTO-001/003, `LICENSE`/visibilidade, `frameworkProtection`, majors vendorizados (tratar no repo-fonte `aio-framework`) e branch protection mecânica (plano GitHub) — detalhados em `## Pendente (externo)` ao final.
+- Bloqueios externos (CEO/owner): implementação AUD9-01/AUD9-02 (ADR-002 ratificado em 2026-12-13; mecanismo pendente de autorização própria), ADR-CTO-001/003 e majors vendorizados (tratar no repo-fonte `aio-framework`) — detalhados em `## Pendente (externo)` ao final. Resolvidos em 2026-12-13 com aprovação explícita do CEO: `LICENSE` MIT + público mantido, `frameworkProtection=true`, branch protection na `main`, placeholder confirmado como template, reviews v1.0 SUPERSEDED, branches mergeadas apagadas — ver `docs/reports/2026-12-13-pendencias-aprovadas.md`.
 
 ## Resolvido na rodada de estruturação 2026-12-12 (commit(s) desta rodada)
 
@@ -49,8 +49,7 @@ Rotina diária do agente único `repo-maintainer` para este repo (canônica no p
 
 ## ALTA — pendente (decisão/implementação de produto)
 
-- [ ] **AUD9-01** — reservation/fencing: mecanismo concreto revisado+ratificado+provado ainda aberto
-  (`docs/decisions/README.md`, `docs/audit/README.md`). Não implementar sem ADR ratificado.
+- [ ] **AUD9-01** — reservation/fencing: **ADR-002 ratificado pelo CEO em 2026-12-13** (v1.0); mecanismo concreto ainda não implementado/provado — exige autorização própria de implementação (`docs/decisions/README.md`, `docs/audit/README.md`). Não ligar composition root sem essa autorização.
 - [ ] **AUD9-02** — manter separado de AUD9-01 (dependências distintas de contrato/ratificação do owner).
 - [ ] **Dependabot (32 alertas abertos verificados via API em 2026-12-13: 24 high + 8 medium; 0 PRs abertos)** — todos em manifests
   vendorizados (`.aiox-core/`, `health-dashboard/`): `tar`, `vite`, `react-router*`, `js-yaml`,
@@ -64,28 +63,24 @@ Rotina diária do agente único `repo-maintainer` para este repo (canônica no p
 - [ ] **Branch protection / secret scanning indisponíveis no plano atual** (403 — GitHub Pro/GHAS):
   `CONTRIBUTING.md` ("merge só com checks verdes") é hoje regra de processo, não mecânica.
   Compensação: `verify.mjs` local + revisão do mantenedor; decisão de plano é do CEO.
-  **Atualização 2026-12-13:** secret scanning + push protection + Dependabot alerts/security updates foram HABILITADOS no GitHub (ver registro datado abaixo); segue pendente apenas a branch protection mecânica (depende do plano).
+  **Atualização 2026-12-13:** secret scanning + push protection + Dependabot alerts/security updates foram HABILITADOS no GitHub (ver registro datado abaixo). **Resolvido 2026-12-13 (aprovação CEO):** branch protection mecânica habilitada via API na `main` — checks obrigatórios strict: `verify`, `p0-contract-tests`, `runtime-tests`, `orchestrator-acceptance`, `postgres18-integration`, `postgres18`; force-push/ deleção bloqueados. Merge na `main` agora exige PR com checks verdes (evidência GET protection pós-PUT no relatório do ciclo).
 - [x] **PR #8 (draft)** `docs/readme-institutional-authority-2026-11-27`: **fechado como superseded na onda estate de 2026-12-13** (ver registro datado) — nenhum merge forçado; a branch de evidência permanece inventariada abaixo.
 
 ## MÉDIA — pendente
 
-- [ ] **ADR-CTO-001 / ADR-CTO-003 não ratificados** (decisão do owner). **Colisão de ID `ADR-001`: resolvida em 2026-12-13** — commit `c803ea1` renumerou a duplicata para `ADR-002` (numeração sequencial única + índice em `docs/decisions/README.md`); a ratificação dos ADRs segue pendente e não deve ser presumida.
+- [ ] **ADR-CTO-001 / ADR-CTO-003 não ratificados** (decisão do owner). **Colisão de ID `ADR-001`: resolvida em 2026-12-13** — commit `c803ea1` renumerou a duplicata para `ADR-002` (numeração sequencial única + índice em `docs/decisions/README.md`). **ADR-002 ratificado pelo CEO em 2026-12-13** (v1.0); ADR-CTO-001/003 seguem não ratificados — não presumir.
 - [ ] **Composition root/entrypoint ausente** (por desenho fail-closed): handlers em `api/` só são
   instanciados em testes; ligar `api/`+`src/`+`db/` exige DB+auth aprovados (AUD9) — não inventar fiação.
 - [ ] **Actions sem `npm ci` nos demais workflows** (p0/runtime/orchestrator rodam sem instalar nada —
   hoje OK por zero deps de produção; se entrarem deps, padronizar `npm ci`).
 - [ ] **Cobertura/lint**: sem ferramenta de coverage nem lint (apesar de `CONTRIBUTING.md` citar lint);
   integração PG18 pula silenciosamente sem `P0_DATABASE_URL` — verde ≠ exercitado. Registrar baseline.
-- [ ] **LICENSE**: repo **público** na API do GitHub (verificado 2026-12-13: `visibility=PUBLIC`);
-  `"private": true` no `package.json` só bloqueia publicação npm. Decisão legal do CEO
-  (proprietário explícito × licença aberta × tornar privado) — **não** presumir MIT.
-- [ ] **`frameworkProtection: false`** em `.aiox-core/core-config.yaml:371`: confirmar intenção
-  (projeto × modo contribuidor) antes de ligar deny-rules.
+- [x] **LICENSE**: resolvido 2026-12-13 com aprovação explícita do CEO — repo **público mantido** + `LICENSE` MIT adicionada; exceção removida do `verify.mjs`. `"private": true` no `package.json` só bloqueia publicação npm.
+- [x] **`frameworkProtection`**: ligado (`true`) em `.aiox-core/core-config.yaml` com aprovação explícita do CEO em 2026-12-13 (modo projeto; deny rules L1/L2 ativas).
 - [ ] **Runtime Node**: `>=22` (package.json) × Vercel Node 26.x × workflows Node 22 — divergência
   registrada em `VERCEL-PRIVATE-STAGING-001.md`; `.nvmrc=22` criado nesta rodada como baseline local.
 - [ ] **`schemas/` vazio** (só README); contratos vivem em `src/p0/*contract*.mjs` + prosa em `docs/`.
-- [ ] **Reviews v1.0/v1.1** (`docs/reviews/`): marcar v1.0 como `SUPERSEDED` por v1.1 somente com
-  confirmação do owner.
+- [x] **Reviews v1.0/v1.1** (`docs/reviews/`): pacotes v1.0 marcados `SUPERSEDED` por v1.1 com confirmação do owner em 2026-12-13 (banners aditivos; conteúdo preservado).
 - [ ] **Falhas de CI em 2026-12-11** (p0/postgres18/sec-rev-001 no tip de
   `fix/sec-rev-001-immediate-revocation`, depois mergeada): investigar antes de confiar no sinal.
 - [ ] **`.aiox-core` vendorizado (71% dos arquivos)**: decisão submódulo/dependência/upgrade é ADR
@@ -142,16 +137,22 @@ Rotina diária do agente único `repo-maintainer` para este repo (canônica no p
 - [ ] **P1 registrados (não executados — risco estrutural ou gated AUD9)**: unificar os 2 `validateDestinationContract` + 3 cópias de `canonicalJson` (requer testes de equivalência primeiro); modelo de papéis/RLS no banco + runner de migrations com ledger (draft seguro em DB isolado; aprovação = AUD9); identidade/aprovação derivadas de credencial verificada na composition root (nunca booleanos do chamador); baseline de cobertura com `node --experimental-test-coverage` sem gate por ora. Detalhe no relatório datado.
 - [ ] **Pendente (externo/CEO/owner)**: ver seção abaixo.
 
+### 2026-12-13 — pendências aprovadas e resolvidas (autorização explícita do CEO)
+
+- [x] **Decisões registradas via questionário estruturado**: MIT+público; ratificar ADR-002 (sem implementar); ligar frameworkProtection + branch protection; apagar só branches mergeadas. Relatório: `docs/reports/2026-12-13-pendencias-aprovadas.md`.
+- [x] **`LICENSE` MIT** criada; exceção removida do `verify.mjs` (LICENSE no required).
+- [x] **ADR-002 RATIFIED (v1.0, CEO, 2026-12-13)** com adendo no corpo; implementação AUD9 segue pendente de autorização própria.
+- [x] **`frameworkProtection: true`** (`.aiox-core/core-config.yaml`, L3) e **branch protection na `main`** via API (6 checks strict; force-push/deleção bloqueados) — evidência GET pós-PUT no relatório da sessão.
+- [x] **Placeholder confirmado template** (introduzido em `c5fc3ce`; `.env` nunca rastreado); **reviews v1.0 SUPERSEDED** (banners aditivos); **branches mergeadas apagadas** (dependabot checkout-7/pg-8.23.1 + fix/maintenance-complete + fix/sec-rev-flake-note).
+
 ## Pendente (externo)
 
 Só o que depende de terceiro/CEO/owner — nada aqui é safe-now:
 
-- [ ] **AUD9-01/AUD9-02**: mecanismo concreto revisado+ratificado+provado; composition root só depois (hoje fail-closed por desenho). Próximo passo: ratificação do ADR-002 pelo owner.
-- [ ] **ADR-CTO-001/003**: ratificação do owner (status hoje: não ratificados; ADR-002 segue DRAFT).
-- [ ] **LICENSE e/ou tornar o repo privado**: decisão legal do CEO. Repo está PUBLIC; `"private": true` no `package.json` não muda isso. Não presumir MIT.
-- [ ] **`frameworkProtection: false`** (`.aiox-core/core-config.yaml`): confirmar intenção (projeto × contribuidor) antes de ligar deny-rules.
+- [ ] **Implementação AUD9-01/AUD9-02**: ADR-002 **ratificado** (2026-12-13); mecanismo concreto + composition root exigem autorização própria de implementação e prova com testes. Próximo passo: ciclo próprio com autorização explícita de implementação.
+- [ ] **ADR-CTO-001/003**: ratificação do owner (status hoje: não ratificados).
 - [ ] **32 alertas Dependabot** (24 high/8 medium, todos em manifests vendorizados `.aiox-core/`): tratar no repo-fonte `aio-framework` e re-sincronizar o snapshot; não abrir PR por cópia.
-- [ ] **Branch protection mecânica**: depende do plano GitHub (processo hoje; compensação = `verify.yml` + revisão).
-- [ ] **Branches remotas**: 24 não mergeadas (evidência/Dependabot/`sma/*`/`feat/*`) — nenhuma removida sem confirmação de consumo; inventário em `## Branches remotas não mergeadas` acima.
-- [ ] **Confirmar que o placeholder** `change-this-local-development-password` nunca foi credencial real (git history scan único) e que nenhum tooling local consome as 16 chaves template do `.env.example` antes de removê-las.
-- [ ] **Reviews v1.0 → SUPERSEDED por v1.1** (`docs/reviews/`): só com confirmação do owner.
+- [ ] **Branches remotas não mergeadas**: 24 mantidas por escolha explícita (evidência/Dependabot/`sma/*`/`feat/*`/`security/private-*`) — nenhuma removida sem confirmação de consumo; inventário em `## Branches remotas não mergeadas` acima.
+- [ ] **Flake PG18/SEC-REV** (ver BAIXA): reproduzir/logar se recorrer; gate de cobertura/lint/typecheck segue decisão de equipe.
+
+Resolvidos em 2026-12-13 (aprovação explícita do CEO, ver registro datado abaixo): `LICENSE` MIT + público mantido; ADR-002 ratificado; `frameworkProtection=true`; branch protection na `main`; placeholder confirmado como template (nunca credencial real — introduzido em `c5fc3ce`, `.env` nunca rastreado); reviews v1.0 SUPERSEDED; branches já mergeadas apagadas.

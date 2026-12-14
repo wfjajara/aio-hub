@@ -3,7 +3,7 @@
 - **Versão/modo**: AIOX `5.4.1`, modo `project-development`, instalado em 2026-12-11
   (commit `27d20be` — "install AIOX runtime 5.4.1 (project-development)").
 - **Natureza**: `.aiox-core/` neste repo é um **snapshot vendorizado** do framework
-  (1.191 de 1.649 arquivos versionados; recount 2026-12-13 via `git ls-files` no ciclo de manutenção completa), não submódulo nem dependência npm do produto
+  (1.191 de 1.651 arquivos versionados; recount 2026-12-13 via `git ls-files` no ciclo de manutenção completa), não submódulo nem dependência npm do produto
   (o produto não importa nada de `.aiox-core`). Upgrade = reinstalar/regenerar o snapshot
   a partir da fonte do framework — nunca editar o snapshot como se fosse código do projeto.
 - **Editável (L3)**: `.aiox-core/core-config.yaml`, `agents/*/MEMORY.md` e exceções listadas
@@ -14,8 +14,7 @@
 - **Reconciliação Windows (2026-12-12)**: `mcp.docker_mcp.enabled=false` e
   `coderabbit_integration.enabled=false` — este ambiente Windows não tem Docker MCP/
   CodeRabbit-WSL; flags legadas desabilitadas (aprovado pelo CEO) em vez de fingir suporte.
-- **Pendente de confirmação**: `boundary.frameworkProtection=false` — confirmar se é modo
-  contribuidor intencional antes de ligar proteção (ver `backlog.md` — MÉDIA).
+- **Proteção de framework (2026-12-13)**: `boundary.frameworkProtection=true` ligado com aprovação explícita do CEO (modo projeto; deny rules L1/L2 ativas — ver `backlog.md`).
 - **Skills/agentes**: `.agents/`, `.claude/`, `.codex/`, `.cursor/`, `.antigravity/`,
   `.gemini/`, `.kimi/` acompanham o snapshot; o agente de manutenção é o **único**
   `repo-maintainer` (não criar outro) — rotina canônica em

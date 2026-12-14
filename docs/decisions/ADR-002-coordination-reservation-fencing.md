@@ -1,15 +1,18 @@
 # ADR-002 — Coordination Authority, Reservations, Fencing and Dispatch
 
 - **Project:** AIO Hub / AIO Digital Office
-- **Status:** DRAFT — CTO REVIEW REQUIRED — NOT RATIFIED
-- **Version:** 0.1
+- **Status:** RATIFIED — CEO approved 2026-12-13 (implementation still requires separate authorization; ratification does not authorize deploy/spend/live operations)
+- **Version:** 1.0
 - **Date:** 2026-10-30
+- **Ratified:** 2026-12-13 by CEO (owner) in the approved-pendencies cycle — see `docs/reports/2026-12-13-pendencias-aprovadas.md`
 - **Decision owner:** CTO (role assignment; acceptance not yet evidenced)
 - **Required reviewers:** Senior Software Engineer / Full Stack, OPS, Central Orchestrator, Security/Risk
 - **Related blocker:** AUD9-01
 - **Related independent blocker:** AUD9-02 (separate workstream; not resolved by this ADR)
 
 > This document is a structured technical proposal for review. It is not a ratified architecture decision and does not authorize implementation, paid services, integrations, tests against live systems, migration, deployment, or production operation.
+
+> **Ratification addendum (2026-12-13):** the CEO (owner) ratified this ADR as v1.0 on 2026-12-13 (see header). The sentence above is preserved as the original proposal framing; ratification of the decision does **not** by itself authorize implementation, wiring, deployment, spend or live operations — those still require separate authorization.
 
 ## 1. Decision to be made
 
@@ -151,7 +154,7 @@ After ratification, a separate implementation and test authorization is still re
 
 ## 12. Current status
 
-- ADR-002: DRAFT / CTO REVIEW REQUIRED / NOT RATIFIED. (Renumbered from a duplicate `ADR-001` on 2026-12-13; title/status lines corrected in the maintenance-complete cycle — ratification state unchanged.)
+- ADR-002: RATIFIED by CEO on 2026-12-13 (v1.0). Renumbered from a duplicate `ADR-001` on 2026-12-13. Ratification covers the decision in this ADR; implementation, wiring and any live operation still require separate authorization.
 - Stack and engine: NOT SELECTED.
 - Backend, database, queue, workers, dispatcher: NOT IMPLEMENTED / NOT VERIFIED.
 - Schema freeze: BLOCKED.

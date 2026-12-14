@@ -4,7 +4,7 @@ This directory is the documentation home for AIO Hub. Documents must state their
 
 ## Estado honesto
 
-Fail-closed service code, contracts and test suites exist and pass locally (`npm run verify`). There is no production entrypoint, no ratified AUD9-01/AUD9-02 mechanism, and no decided `LICENSE` yet — see [backlog.md](operations/backlog.md).
+Fail-closed service code, contracts and test suites exist and pass locally (`npm run verify`). ADR-002 (AUD9-01) was ratified by the CEO on 2026-12-13, but the mechanism is not implemented yet and there is still no production entrypoint. `LICENSE` is MIT (since 2026-12-13) — see [backlog.md](operations/backlog.md).
 
 ## Operação / status
 
