@@ -218,7 +218,11 @@ if (failures.length === 0) {
     if (files.length === 0) {
       failures.push("test discovery found no *.test.mjs files (suite dir empty or renamed?)");
     } else {
-      const run = spawnSync(process.execPath, ["--test", ...files], { cwd: ROOT, stdio: "inherit" });
+      // --test-concurrency=1: arquivos de integração PG compartilham um único banco
+      // (singleton coordination_control); execução paralela entre arquivos disputa
+      // estado global e produz falhas de epoch/fencing não determinísticas (flake
+      // SEC-REV/PG18 observado em CI em 2026-12-13).
+      const run = spawnSync(process.execPath, ["--test", "--test-concurrency=1", ...files], { cwd: ROOT, stdio: "inherit" });
       if (run.status !== 0) failures.push(`test suites failed (exit ${run.status})`);
     }
   } catch (err) {

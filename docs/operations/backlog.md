@@ -92,7 +92,7 @@ Rotina diária do agente único `repo-maintainer` para este repo (canônica no p
   apenas arquivos **novos**; não renomear históricos.
 - [ ] Actions/imagens sem pin por SHA/digest: pinar quando houver janela de manutenção de CI.
 - [ ] Consolidar os 5 workflows num `ci.yml` único: opcional; triggers em `main` já restauram o sinal.
-- [ ] **Flake SEC-REV-001/PG18 (observado 2026-12-13)**: no merge `eafc0c6`, o run do SEC-REV-001 em push na `main` falhou 2 testes de integração (`durable approved destination contract…`, `PostgreSQL 18 integration…concurrency`) enquanto o mesmo commit passou no PR (#42), no workflow postgres18-integration da `main` e no rerun do próprio SEC-REV-001. Hipótese: timing de concorrência sob service container. Próximo passo: reproduzir com log quando recorrer; não tratar 1ª falha isolada como regressão sem rerun.
+- [x] **Flake SEC-REV-001/PG18 (observado 2026-12-13)**: falhas não determinísticas nos subtestes de epoch/fencing da integração PG18 (mesmo commit verde no PR e em um workflow, vermelho no outro; até 3 tentativas na `main`). Causa provável: `node --test` roda arquivos em processos paralelos e os dois arquivos de integração PG18 compartilham o mesmo banco/singleton `coordination_control`. Correção: `--test-concurrency=1` em `test:p0` e no runner do `verify.mjs` (serializa arquivos; subtestes dentro do arquivo já são sequenciais). Reprodução local exigiria Docker (daemon indisponível) — validação via CI do PR (os dois workflows PG18).
 
 ## Branches remotas não mergeadas (inventário 2026-12-12 — nenhuma removida)
 
@@ -153,6 +153,6 @@ Só o que depende de terceiro/CEO/owner — nada aqui é safe-now:
 - [ ] **ADR-CTO-001/003**: ratificação do owner (status hoje: não ratificados).
 - [ ] **32 alertas Dependabot** (24 high/8 medium, todos em manifests vendorizados `.aiox-core/`): tratar no repo-fonte `aio-framework` e re-sincronizar o snapshot; não abrir PR por cópia.
 - [ ] **Branches remotas não mergeadas**: 24 mantidas por escolha explícita (evidência/Dependabot/`sma/*`/`feat/*`/`security/private-*`) — nenhuma removida sem confirmação de consumo; inventário em `## Branches remotas não mergeadas` acima.
-- [ ] **Flake PG18/SEC-REV** (ver BAIXA): reproduzir/logar se recorrer; gate de cobertura/lint/typecheck segue decisão de equipe.
+- [ ] **Gate de cobertura/lint/typecheck**: decisão de equipe (hoje medição sem gate).
 
 Resolvidos em 2026-12-13 (aprovação explícita do CEO, ver registro datado abaixo): `LICENSE` MIT + público mantido; ADR-002 ratificado; `frameworkProtection=true`; branch protection na `main`; placeholder confirmado como template (nunca credencial real — introduzido em `c5fc3ce`, `.env` nunca rastreado); reviews v1.0 SUPERSEDED; branches já mergeadas apagadas.
