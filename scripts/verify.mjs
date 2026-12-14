@@ -18,6 +18,7 @@ const failures = [];
 // 1) Arquivos estruturais do padrão P1/P0 adaptado a este repo (+ P2 estate).
 const required = [
   "README.md",
+  "LICENSE",
   "CONTRIBUTING.md",
   "SECURITY.md",
   "CHANGELOG.md",
@@ -71,9 +72,9 @@ for (const pat of [".pgpass", ".ssh/", ".kube/", "*.jwk", "*.p8"]) {
 }
 
 // 2b) Conformidade estate (aio-setup-playbook/aiox/repo-structure-standard.md, P2).
-//     Exceção declarada: LICENSE ausente — decisão legal do CEO pendente (backlog);
-//     o repo é PÚBLICO no GitHub (verificado 2026-12-13), `"private": true` no
-//     package.json só bloqueia publicação npm. Não presumir licença.
+//     LICENSE (MIT) adicionada com aprovação do CEO em 2026-12-13, junto da
+//     manutenção da visibilidade PÚBLICA verificada via API. `"private": true`
+//     no package.json só bloqueia publicação npm — não muda a visibilidade.
 const docsIndex = existsSync(abs("docs/README.md")) ? read("docs/README.md") : "";
 for (const needle of ["operations/backlog.md", "operations/verification.md", "SECURITY.md"]) {
   if (!docsIndex.includes(needle)) failures.push(`docs/README.md missing required link: ${needle}`);

@@ -3,19 +3,9 @@ on:
   push:
     branches:
       - main
-    paths:
-      - "db/migrations/**"
-      - "src/p0/**"
-      - "tests/p0/**"
-      - ".github/workflows/sec-rev-001-generation.yml"
   pull_request:
     branches:
       - main
-    paths:
-      - "db/migrations/**"
-      - "src/p0/**"
-      - "tests/p0/**"
-      - ".github/workflows/sec-rev-001-generation.yml"
   workflow_dispatch:
 permissions:
   contents: read

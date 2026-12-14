@@ -46,7 +46,7 @@ npm test                           # p0 + runtime + orchestrator suites
 
 Environment variables are defined once in [`docs/operations/env-baseline.md`](docs/operations/env-baseline.md)
 (mirrored by `.env.example`). There is no production entrypoint/start script by design:
-handlers in `api/` fail closed until the database/authenticator approvals exist (AUD9 — see backlog).
+handlers in `api/` fail closed until the database/authenticator implementation is authorized and wired (AUD9; ADR-002 ratified 2026-12-13, implementation pending — see backlog).
 
 ## Verification
 

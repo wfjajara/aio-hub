@@ -1,5 +1,7 @@
 # DIGITAL-OPS-01 — Attributable Operational Review Packet v1.0
 
+> **SUPERSEDED by v1.1** (owner-confirmed 2026-12-13). Preserved as dated evidence; read v1.1 for current state.
+
 - Repository: `wfjajara/aio-hub`
 - Branch: `feat/aio-hub-durable-vertical-slice-001`
 - Related controls: AUD9-01 OPEN/P0; AUD9-02 OPEN/P0

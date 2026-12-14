@@ -5,24 +5,9 @@ on:
   push:
     branches:
       - main
-    paths:
-      - "src/orchestrator/**"
-      - "tests/orchestrator/**"
-      - "scripts/verify-network-isolation.mjs"
-      - "config/orchestrator.example.json"
-      - "package.json"
-      - ".github/workflows/orchestrator-acceptance.yml"
   pull_request:
     branches:
       - main
-    paths:
-      - "src/orchestrator/**"
-      - "tests/orchestrator/**"
-      - "scripts/verify-network-isolation.mjs"
-      - "config/orchestrator.example.json"
-      - "package.json"
-      - ".github/workflows/orchestrator-acceptance.yml"
-
 permissions:
   contents: read
 

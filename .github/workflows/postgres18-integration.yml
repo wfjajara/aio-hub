@@ -3,28 +3,9 @@ name: PostgreSQL 18 Integration
 on:
   workflow_dispatch:
   pull_request:
-    paths:
-      - ".github/workflows/postgres18-integration.yml"
-      - "db/migrations/**"
-      - "src/p0/**"
-      - "tests/p0/**"
-      - "package.json"
-      - "compose.yaml"
-      - ".env.example"
-      - "docs/operations/LOCAL-POSTGRESQL18-DEVELOPMENT.md"
   push:
     branches:
       - main
-    paths:
-      - ".github/workflows/postgres18-integration.yml"
-      - "db/migrations/**"
-      - "src/p0/**"
-      - "tests/p0/**"
-      - "package.json"
-      - "compose.yaml"
-      - ".env.example"
-      - "docs/operations/LOCAL-POSTGRESQL18-DEVELOPMENT.md"
-
 permissions:
   contents: read
 
