@@ -5,7 +5,7 @@
 - **Scope:** AUD9-01 coordination authority candidate evaluation
 - **Decision owner:** CEO
 - **Digital role accountable when implemented:** CTO
-- **Related:** `docs/decisions/ADR-001-coordination-reservation-fencing.md`
+- **Related:** `docs/decisions/ADR-002-coordination-reservation-fencing.md` (renumbered from duplicate `ADR-001` on 2026-12-13)
 
 ## 1. Executive finding
 

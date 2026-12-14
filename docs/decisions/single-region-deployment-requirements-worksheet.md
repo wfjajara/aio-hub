@@ -2,10 +2,10 @@
 
 - **Status:** WORKING DOCUMENT — BASELINE REQUIREMENTS RECORDED — NOT RATIFIED
 - **Date:** 2026-12-06
-- **Scope:** AUD9-01 / ADR-001
+- **Scope:** AUD9-01 / ADR-002 (renumbered from duplicate `ADR-001` on 2026-12-13)
 - **Decision owner:** CEO
 - **Technical role accountable when implemented:** CTO digital role
-- **Related:** `docs/decisions/ADR-001-coordination-reservation-fencing.md`; `docs/decisions/ADR-001-candidate-technology-evaluation.md`
+- **Related:** `docs/decisions/ADR-002-coordination-reservation-fencing.md`; `docs/decisions/ADR-001-candidate-technology-evaluation.md`
 
 ## 1. Confirmed executive direction
 

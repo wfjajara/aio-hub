@@ -16,6 +16,13 @@ credentials.json
 .envrc
 *.kdbx
 *.token
+.pgpass
+.ssh/
+.kube/
+*.jwk
+*.p8
+oauth*.json
+.vercel/
 
 # Dependencies and build output
 node_modules/

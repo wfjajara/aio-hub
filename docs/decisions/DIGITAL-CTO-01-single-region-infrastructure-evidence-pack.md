@@ -2,10 +2,10 @@
 
 - **Status:** PRELIMINARY DOCUMENTARY RESEARCH — NOT CTO AGENT SIGN-OFF — NOT RATIFIED
 - **Date:** 2026-10-30
-- **Workstream:** AUD9-01 / ADR-001
+- **Workstream:** AUD9-01 / ADR-002 (renumbered from duplicate `ADR-001` on 2026-12-13)
 - **Decision authority:** CEO
 - **Technical accountability:** CTO digital role, once implemented and verified operational
-- **Related:** single-region-deployment-requirements-worksheet.md; ADR-001-coordination-reservation-fencing.md; ADR-001-candidate-technology-evaluation.md
+- **Related:** single-region-deployment-requirements-worksheet.md; ADR-002-coordination-reservation-fencing.md; ADR-001-candidate-technology-evaluation.md
 
 ## 1. Executive summary
 

@@ -33,20 +33,26 @@ test("recovery monitor refuses to serve without a configured trusted authenticat
 });
 
 test("recovery monitor rejects unverified, wrong-issuer, wrong-audience and under-scoped identities",async()=>{
-  const invalid=[
+  const unauthenticated=[
     {...validPrincipal,verified:false},
     {...validPrincipal,issuer:"https://attacker.invalid"},
     {...validPrincipal,audience:"another-service"},
-    {...validPrincipal,scopes:[]},
     {...validPrincipal,subject:""}
   ];
-  for(const principal of invalid){
+  for(const principal of unauthenticated){
     let called=false;const res=response();
     await createRecoveryOperationsHandler({...config,authenticate:async()=>principal,
       getSnapshot:async()=>{called=true;return {authority_epoch:"epoch-1",recent_attempts:[]};}})({method:"GET"},res);
     assert.equal(res.statusCode,401);
     assert.equal(called,false);
   }
+  // Authenticated but under-scoped: 403 (not 401), snapshot never called.
+  let called=false;const res=response();
+  await createRecoveryOperationsHandler({...config,authenticate:async()=>({...validPrincipal,scopes:[]}),
+    getSnapshot:async()=>{called=true;return {authority_epoch:"epoch-1",recent_attempts:[]};}})({method:"GET"},res);
+  assert.equal(res.statusCode,403);
+  assert.equal(res.body.code,"RECOVERY_MONITOR_FORBIDDEN");
+  assert.equal(called,false);
 });
 
 test("recovery monitor returns read-only snapshot only after trusted scoped authentication",async()=>{

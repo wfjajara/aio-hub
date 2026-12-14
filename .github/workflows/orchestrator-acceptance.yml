@@ -5,7 +5,6 @@ on:
   push:
     branches:
       - main
-      - feat/aio-hub-durable-vertical-slice-001
     paths:
       - "src/orchestrator/**"
       - "tests/orchestrator/**"
@@ -16,7 +15,6 @@ on:
   pull_request:
     branches:
       - main
-      - feat/aio-hub-durable-vertical-slice-001
     paths:
       - "src/orchestrator/**"
       - "tests/orchestrator/**"

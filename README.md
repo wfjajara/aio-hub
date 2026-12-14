@@ -1,13 +1,13 @@
 # AIO Hub
 
-AIO Hub is the command center within the AIO Digital Office. It is a dedicated, private repository for the Hub's architecture, governance contracts, technical decisions, and implementation work.
+AIO Hub is the command center within the AIO Digital Office. It is a dedicated, public repository for the Hub's architecture, technical decisions, and implementation work (visibility verified via GitHub API on 2026-12-13; detailed internal governance records live in the private AIO vault — see `docs/governance/README.md`).
 
 ## Project status
 
-- Repository: dedicated private repository; this branch contains application/runtime source, migrations, workflows and acceptance-test infrastructure.
+- Repository: dedicated public repository (GitHub API-verified 2026-12-13: `visibility=PUBLIC`; `"private": true` in `package.json` only blocks npm publication and does not change GitHub visibility); this branch contains application/runtime source, migrations, workflows and acceptance-test infrastructure.
 - Canonical project: AIO Hub, within AIO Digital Office.
 - Current workstream: AUD9-01 — reservation and fencing for coordinated execution.
-- Runtime/test infrastructure: present in this feature branch; successful tests apply only to their recorded commits and environments.
+- Runtime/test infrastructure: present on `main`; successful tests apply only to their recorded commits and environments.
 - Production runtime, production deployment, live integrations and production operation: NOT ESTABLISHED by this branch-level evidence.
 
 ## Authority and boundaries
@@ -23,14 +23,14 @@ AIO Hub is the command center within the AIO Digital Office. It is a dedicated, 
 - `api/` + `public/` — serverless handlers and the static page (platform edge; fail-closed until DB/auth are approved — see backlog).
 - `src/` — domain code (`p0/` contracts/adapters, `orchestrator/`).
 - `db/migrations/` — versioned SQL migrations.
-- `config/` — example configuration (e.g. orchestrator).
+- `config/` — example configuration only (`orchestrator.example.json` is **not loaded** by any code today; wiring awaits the composition root — see backlog).
 - `scripts/` — local verification helpers (`verify.mjs` is the canonical local gate).
-- `.github/workflows/` — CI per suite (P0, runtime, orchestrator, PostgreSQL 18 integration).
+- `.github/workflows/` — CI per suite (P0, runtime, orchestrator, PostgreSQL 18 integration, SEC-REV-001 generation, repository verification gate).
 - `docs/` — architecture, governance, contracts, and decision records. Full index: [`docs/README.md`](docs/README.md).
 - `docs/decisions/` — Architecture Decision Records (ADRs), including explicit status and approval state.
 - `docs/operations/` — operational protocols, runbooks, verification, and the living backlog.
 - `docs/audit/` — audit findings and evidence references.
-- `schemas/` — versioned data contracts and schemas; only ratified schemas may be treated as normative.
+- `schemas/` — reserved for future ratified schemas (currently policy-only: `schemas/README.md`); today contracts live in `src/p0/*contract*.mjs` + `db/migrations/`. Only ratified schemas may be treated as normative.
 - `tests/` — fixtures and tests (`p0/`, `runtime/`, `orchestrator/`); test results must identify the environment and evidence.
 - `.aiox-core/` — vendored AIOX framework snapshot (generated; see `docs/operations/aiox-runtime.md`). Not product code.
 
@@ -66,4 +66,4 @@ Pending items: [`docs/operations/backlog.md`](docs/operations/backlog.md).
 
 ## Initial scope (historical baseline)
 
-The original repository-initialization commit established repository identity and documentation structure only. That statement describes the initial commit, not the current feature-branch tree. Subsequent feature-branch commits added application/runtime source, migrations, CI workflows and acceptance-test infrastructure. Their presence does not establish production deployment, production credentials, live integrations, or successful production operation.
+The original repository-initialization commit established repository identity and documentation structure only. That statement describes the initial commit, not the current `main` tree. Subsequent commits added application/runtime source, migrations, CI workflows and acceptance-test infrastructure. Their presence does not establish production deployment, production credentials, live integrations, or successful production operation.

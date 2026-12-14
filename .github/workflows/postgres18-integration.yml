@@ -15,7 +15,6 @@ on:
   push:
     branches:
       - main
-      - feat/aio-hub-durable-vertical-slice-001
     paths:
       - ".github/workflows/postgres18-integration.yml"
       - "db/migrations/**"

@@ -29,9 +29,11 @@ export function createRecoveryOperationsHandler({getSnapshot,authenticate,issuer
     catch { return response.status(401).json({status:"rejected",code:"RECOVERY_MONITOR_AUTH_REQUIRED"}); }
     if (!principal || principal.verified!==true || principal.issuer!==issuer ||
         principal.audience!==audience || typeof principal.subject!=="string" ||
-        !principal.subject || !Array.isArray(principal.scopes) ||
-        !principal.scopes.includes("aiohub:recovery-monitor:read")) {
+        !principal.subject || !Array.isArray(principal.scopes)) {
       return response.status(401).json({status:"rejected",code:"RECOVERY_MONITOR_AUTH_REQUIRED"});
+    }
+    if (!principal.scopes.includes("aiohub:recovery-monitor:read")) {
+      return response.status(403).json({status:"rejected",code:"RECOVERY_MONITOR_FORBIDDEN"});
     }
     try {
       const snapshot=await getSnapshot({limit:25});

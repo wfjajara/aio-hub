@@ -31,7 +31,7 @@ Vulnerability reporting policy is the repo-root [`SECURITY.md`](../SECURITY.md).
 
 ## Reports
 
-Declared exception: dated historical evidence lives in `audit/` and `reviews/` (do not move or rewrite). New dated reports go to `reports/` as `YYYY-MM-DD-<slug>.md`, immutable after publication — see [`reports/README.md`](reports/README.md).
+Declared exception: dated historical evidence lives in `audit/`, `reviews/` and `implementation/` (legacy homes — do not move or rewrite; `implementation/` is declared here as a legacy evidence home, not a living-docs area). New dated reports go **only** to `reports/` as `YYYY-MM-DD-<slug>.md`, immutable after publication — see [`reports/README.md`](reports/README.md). Dated files that happen to sit in `operations/` (`LOCAL-POSTGRESQL18-CI-VERIFICATION-001.md`, `VERCEL-PRIVATE-STAGING-001.md`) are frozen dated evidence despite their location — do not edit them as living docs.
 
 ## Fora de docs/
 

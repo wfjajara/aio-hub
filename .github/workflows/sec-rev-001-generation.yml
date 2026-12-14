@@ -2,7 +2,15 @@ name: SEC-REV-001 PostgreSQL generation integration
 on:
   push:
     branches:
-      - fix/sec-rev-001-immediate-revocation
+      - main
+    paths:
+      - "db/migrations/**"
+      - "src/p0/**"
+      - "tests/p0/**"
+      - ".github/workflows/sec-rev-001-generation.yml"
+  pull_request:
+    branches:
+      - main
     paths:
       - "db/migrations/**"
       - "src/p0/**"
