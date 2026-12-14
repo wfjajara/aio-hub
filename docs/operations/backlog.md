@@ -97,6 +97,7 @@ Rotina diária do agente único `repo-maintainer` para este repo (canônica no p
   apenas arquivos **novos**; não renomear históricos.
 - [ ] Actions/imagens sem pin por SHA/digest: pinar quando houver janela de manutenção de CI.
 - [ ] Consolidar os 5 workflows num `ci.yml` único: opcional; triggers em `main` já restauram o sinal.
+- [ ] **Flake SEC-REV-001/PG18 (observado 2026-12-13)**: no merge `eafc0c6`, o run do SEC-REV-001 em push na `main` falhou 2 testes de integração (`durable approved destination contract…`, `PostgreSQL 18 integration…concurrency`) enquanto o mesmo commit passou no PR (#42), no workflow postgres18-integration da `main` e no rerun do próprio SEC-REV-001. Hipótese: timing de concorrência sob service container. Próximo passo: reproduzir com log quando recorrer; não tratar 1ª falha isolada como regressão sem rerun.
 
 ## Branches remotas não mergeadas (inventário 2026-12-12 — nenhuma removida)
 
