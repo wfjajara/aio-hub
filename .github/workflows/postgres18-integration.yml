@@ -28,7 +28,9 @@ jobs:
           --health-timeout 5s
           --health-retries 20
     env:
-      P0_DATABASE_URL: postgres://postgres:postgres@localhost:5432/aiohub_test
+            POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      P0_DATABASE_URL: postgres://${{ env.POSTGRES_USER }}:${{ env.POSTGRES_PASSWORD }}@localhost:5432/aiohub_test
     steps:
       - name: Checkout
         uses: actions/checkout@v7
