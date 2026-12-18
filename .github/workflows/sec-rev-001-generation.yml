@@ -28,9 +28,8 @@ jobs:
           --health-timeout 5s
           --health-retries 20
     env:
-            POSTGRES_USER: aio_test
+      POSTGRES_USER: aio_test
       POSTGRES_PASSWORD: aio_test
-      P0_DATABASE_URL: postgres://${{ env.POSTGRES_USER }}:${{ env.POSTGRES_PASSWORD }}@localhost:5432/aio_test
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,4 +40,6 @@ jobs:
       - name: Install dependencies (incl. pg test harness devDependency)
         run: npm ci
       - name: Run P0 integration suite
+        env:
+          P0_DATABASE_URL: postgres://${{ env.POSTGRES_USER }}:${{ env.POSTGRES_PASSWORD }}@localhost:5432/aio_test
         run: npm run test:p0
