@@ -28,7 +28,7 @@ jobs:
           --health-timeout 5s
           --health-retries 20
     env:
-            POSTGRES_USER: aio_test
+      POSTGRES_USER: aio_test
       POSTGRES_PASSWORD: aio_test
       P0_DATABASE_URL: postgres://${{ env.POSTGRES_USER }}:${{ env.POSTGRES_PASSWORD }}@localhost:5432/aio_test
     steps:
